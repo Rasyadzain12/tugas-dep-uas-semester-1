@@ -1,0 +1,579 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+@keyframes rkAmbientDrift {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    50% { transform: translate3d(-2%, 1.5%, 0) scale(1.05); }
+    100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes rkFadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rkBarGrow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+@keyframes rkPulse {
+    0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55); }
+    70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+/* Sembunyikan sidebar & wadah iframe pembantu bertinggi 0 */
+section[data-testid="stSidebar"],
+[data-testid="stSidebar"],
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"],
+[data-testid="stElementContainer"]:has(iframe[height="0"]) {
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Latar belakang atmosferik lembut menembus seluruh halaman */
+.stApp {
+    background: linear-gradient(135deg, #ECE6DA 0%, #F4F0E8 48%, #E7DFD1 100%) !important;
+    position: relative;
+    overflow-x: hidden;
+}
+
+.stApp::before {
+    content: "";
+    position: fixed;
+    inset: -32px;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("{{HERO_URI}}");
+    background-size: cover;
+    background-position: center;
+    opacity: 0.24;
+    filter: blur(24px) saturate(1.12);
+    animation: rkAmbientDrift 24s ease-in-out infinite;
+}
+
+.stApp::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+        radial-gradient(640px circle at 12% 14%, rgba(214, 174, 123, 0.25), transparent 62%),
+        radial-gradient(580px circle at 88% 22%, rgba(130, 91, 52, 0.14), transparent 60%),
+        radial-gradient(680px circle at 78% 86%, rgba(164, 176, 158, 0.22), transparent 64%);
+}
+
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+}
+
+[data-testid="stHeader"] {
+    background: transparent !important;
+    height: 1.8rem !important;
+}
+
+[data-testid="stMainBlockContainer"] {
+    position: relative;
+    z-index: 1;
+    max-width: 1320px !important;
+    margin: 8px auto 34px auto !important;
+    padding: 18px 28px 36px 28px !important;
+    border-radius: 32px !important;
+    background: rgba(247, 244, 238, 0.80) !important;
+    backdrop-filter: blur(24px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.84) !important;
+    box-shadow: 0 30px 80px rgba(24, 20, 16, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+}
+
+.rk-serif {
+    font-family: 'Cormorant Garamond', Georgia, serif !important;
+}
+
+.rk-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 221, 210, 0.9);
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #23211E;
+    margin-bottom: 12px;
+}
+
+.rk-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    animation: rkPulse 2s infinite;
+}
+
+/* Topbar pill navigation (halaman Katalog, Ajukan Pinjam, Pengembalian, Admin) */
+.st-key-nav_pill_group {
+    background: rgba(248, 245, 240, 0.88);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    padding: 5px 7px;
+    box-shadow: 0 10px 26px rgba(24, 22, 19, 0.07);
+    width: fit-content !important;
+    margin: 0 auto !important;
+}
+
+.st-key-nav_pill_group button {
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    padding: 0.35rem 1.05rem !important;
+    min-height: 35px !important;
+    white-space: nowrap !important;
+    border: none !important;
+    transition: all 0.18s ease !important;
+}
+
+.st-key-nav_pill_group button[kind="primary"] {
+    background: #23211E !important;
+    color: #FAF8F5 !important;
+    box-shadow: 0 6px 14px rgba(24, 22, 19, 0.18) !important;
+}
+
+.st-key-nav_pill_group button[kind="tertiary"] {
+    color: #4A463F !important;
+}
+
+.st-key-nav_pill_group button[kind="tertiary"]:hover {
+    background: rgba(35, 33, 30, 0.06) !important;
+    color: #1B1A18 !important;
+}
+
+.rk-user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 221, 210, 0.9);
+    border-radius: 999px;
+    padding: 4px 12px 4px 5px;
+    box-shadow: 0 4px 14px rgba(20, 30, 38, 0.05);
+}
+
+.rk-user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #23211E 0%, #4A463F 100%);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rk-user-avatar.is-admin {
+    background: linear-gradient(135deg, #825B34 0%, #A97B4C 100%);
+}
+
+/* Unified Auth Portal */
+.st-key-auth_showcase {
+    background-color: #22201D;
+    background-image:
+        linear-gradient(160deg, rgba(24, 21, 18, 0.72) 0%, rgba(28, 25, 22, 0.55) 48%, rgba(20, 18, 15, 0.88) 100%),
+        url("{{HERO_URI}}");
+    background-size: cover;
+    background-position: center;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 26px;
+    padding: 28px 30px;
+    color: #FFFFFF;
+    box-shadow: 0 24px 52px rgba(20, 18, 15, 0.22);
+}
+
+.st-key-auth_card {
+    background: rgba(252, 249, 243, 0.90);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.84);
+    border-radius: 26px;
+    padding: 26px 28px;
+    box-shadow: 0 22px 48px rgba(24, 22, 19, 0.08);
+}
+
+/* Floating Quick Search Strip below Hero Stage */
+.st-key-floating_search_bar {
+    background: rgba(252, 249, 243, 0.86);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 24px;
+    padding: 14px 20px 16px 20px;
+    margin: 2px 0 18px 0;
+    box-shadow: 0 14px 34px rgba(24, 20, 16, 0.07);
+    animation: rkFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Architectural Vertical-Divided KPI Strip */
+.rk-kpi-strip {
+    display: grid;
+    gap: 12px;
+    background: rgba(252, 249, 243, 0.86);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    border-radius: 22px;
+    padding: 16px 20px;
+    box-shadow: 0 10px 28px rgba(24, 20, 16, 0.06);
+    animation: rkFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rk-kpi-cell {
+    padding: 2px 12px;
+}
+
+.rk-kpi-cell:not(:last-child) {
+    border-right: 1px solid rgba(35, 33, 30, 0.10);
+}
+
+.rk-kpi-kicker {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: #825B34;
+    text-transform: uppercase;
+}
+
+.rk-kpi-val {
+    font-size: 24px;
+    font-weight: 800;
+    color: #191816;
+    letter-spacing: -0.6px;
+    line-height: 1.15;
+    margin-top: 4px;
+}
+
+.rk-kpi-sub {
+    font-size: 11px;
+    color: #656058;
+    margin-top: 2px;
+}
+
+/* Spotlight Banner for Selected Item */
+.rk-spotlight-banner {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: rgba(252, 249, 243, 0.90);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    border-radius: 22px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 12px 30px rgba(24, 20, 16, 0.07);
+}
+
+.rk-spotlight-thumb {
+    width: 106px;
+    height: 76px;
+    object-fit: cover;
+    border-radius: 14px;
+    flex-shrink: 0;
+}
+
+/* Section Headers */
+.rk-section-head {
+    margin: 22px 0 14px 0;
+    animation: rkFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rk-section-eyebrow {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: #825B34;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(226, 221, 210, 0.92);
+    border-radius: 999px;
+    padding: 3px 11px;
+    margin-bottom: 7px;
+}
+
+.rk-section-head h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 32px;
+    font-weight: 600;
+    color: #191816;
+    margin: 0;
+    letter-spacing: -0.5px;
+    line-height: 1.08;
+}
+
+.rk-section-head h3 em {
+    font-style: italic;
+    color: #825B34;
+}
+
+.rk-section-head p {
+    font-size: 13px;
+    color: #5C574F;
+    margin: 4px 0 0 0;
+}
+
+/* Item Gallery Cards */
+.rk-card-media {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 11px;
+    box-shadow: 0 8px 20px rgba(24, 20, 16, 0.10);
+}
+
+.rk-card-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(20, 18, 15, 0.04) 24%, rgba(20, 18, 15, 0.72) 100%);
+    pointer-events: none;
+}
+
+.rk-card-media::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -120%;
+    width: 70%;
+    height: 100%;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+    transform: skewX(-18deg);
+    transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 2;
+    pointer-events: none;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"]:hover .rk-card-media::before {
+    left: 140%;
+}
+
+.rk-card-media img {
+    width: 100%;
+    height: 142px;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-testid="stVerticalBlockBorderWrapper"]:hover .rk-card-media img {
+    transform: scale(1.07);
+}
+
+.rk-card-chip {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 3;
+    background: rgba(25, 24, 22, 0.74);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.rk-card-overlay-title {
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    bottom: 9px;
+    z-index: 3;
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.24;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.rk-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.rk-stock-track {
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: #EFECE4;
+    overflow: hidden;
+    margin-top: 7px;
+}
+
+.rk-stock-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #23211E 0%, #825B34 100%);
+    transform-origin: left center;
+    animation: rkBarGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rk-stock-fill.is-low {
+    background: linear-gradient(90deg, #C98A3A 0%, #B45309 100%);
+}
+
+.rk-stock-fill.is-out {
+    background: #DC2626;
+}
+
+/* Global Frosted Containers, Buttons, Inputs & Pill Tabs */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 22px !important;
+    border: 1px solid rgba(255, 255, 255, 0.78) !important;
+    background: rgba(252, 249, 243, 0.78) !important;
+    backdrop-filter: blur(18px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+    box-shadow: 0 12px 32px rgba(24, 20, 16, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.22s ease;
+    animation: rkFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    transform: translateY(-3px);
+    border-color: rgba(130, 91, 52, 0.36) !important;
+    box-shadow: 0 20px 44px rgba(24, 20, 16, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+
+button[kind="primary"] {
+    background: #23211E !important;
+    color: #FAF8F5 !important;
+    border: 1px solid #23211E !important;
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+}
+
+button[kind="primary"]:hover {
+    background: #141311 !important;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(24, 22, 19, 0.22) !important;
+}
+
+button[kind="secondary"] {
+    border-radius: 999px !important;
+    border-color: #D8D1C4 !important;
+    background: rgba(255, 255, 255, 0.84) !important;
+    color: #23211E !important;
+    font-weight: 600 !important;
+    transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
+}
+
+button[kind="secondary"]:hover {
+    background: #FFFFFF !important;
+    border-color: #825B34 !important;
+    transform: translateY(-1px);
+}
+
+[data-testid="stPills"] button[aria-pressed="true"] {
+    background: #23211E !important;
+    color: #FAF8F5 !important;
+    border-color: #23211E !important;
+}
+
+[data-baseweb="input"],
+[data-baseweb="base-input"],
+[data-baseweb="select"] > div,
+[data-testid="stTextArea"] textarea {
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.82) !important;
+    border: 1px solid rgba(35, 33, 30, 0.12) !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+[data-baseweb="input"]:focus-within,
+[data-baseweb="base-input"]:focus-within,
+[data-baseweb="select"] > div:focus-within,
+[data-testid="stTextArea"] textarea:focus {
+    background: #FFFFFF !important;
+    border-color: #825B34 !important;
+    box-shadow: 0 0 0 3px rgba(130, 91, 52, 0.14) !important;
+}
+
+[data-testid="stTabs"] [role="tablist"] {
+    background: rgba(235, 229, 218, 0.72);
+    border: 1px solid rgba(35, 33, 30, 0.08);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 4px;
+    width: fit-content;
+    margin-bottom: 14px;
+}
+
+[data-testid="stTabs"] button[role="tab"] {
+    border-radius: 999px !important;
+    padding: 7px 18px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #4A463F !important;
+    border: none !important;
+}
+
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+    background: #23211E !important;
+    color: #FAF8F5 !important;
+    box-shadow: 0 6px 14px rgba(24, 22, 19, 0.18) !important;
+}
+
+[data-testid="stTabs"] [data-baseweb="tab-highlight"],
+[data-testid="stTabs"] [data-baseweb="tab-border"] {
+    display: none !important;
+}
+
+[data-testid="stExpander"] {
+    border-radius: 18px !important;
+    border: 1px solid rgba(35, 33, 30, 0.10) !important;
+    background: rgba(255, 255, 255, 0.68) !important;
+    backdrop-filter: blur(12px) !important;
+    overflow: hidden;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 16px !important;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(130, 91, 52, 0.28); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(130, 91, 52, 0.48); }
+
+@media (max-width: 860px) {
+    [data-testid="stMainBlockContainer"] {
+        margin: 8px !important;
+        padding: 14px 16px 24px 16px !important;
+        border-radius: 22px !important;
+    }
+    .rk-kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .rk-kpi-cell:not(:last-child) {
+        border-right: none;
+    }
+}

@@ -1,12 +1,12 @@
 [theme]
 base = "light"
-primaryColor = "#183442"
-backgroundColor = "#F6F4EF"
-secondaryBackgroundColor = "#EDEAE2"
-textColor = "#171C20"
-linkColor = "#8E6334"
-borderColor = "#E2DDD2"
-codeBackgroundColor = "#EDEAE2"
+primaryColor = "#23211E"
+backgroundColor = "#F3F0E9"
+secondaryBackgroundColor = "#EAE5DC"
+textColor = "#1B1A18"
+linkColor = "#7D5832"
+borderColor = "#E0DAD0"
+codeBackgroundColor = "#EAE5DC"
 font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
 headingFont = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap"
 baseRadius = "12px"
@@ -15,11 +15,11 @@ baseFontSize = 15
 showWidgetBorder = true
 showSidebarBorder = false
 
-dataframeBorderColor = "#E2DDD2"
-dataframeHeaderBackgroundColor = "#183442"
+dataframeBorderColor = "#E0DAD0"
+dataframeHeaderBackgroundColor = "#23211E"
 
-chartCategoricalColors = ["#183442", "#8E6334", "#3E6B5C", "#5B7C99", "#B48A5A", "#6D787D", "#2E4F4F"]
-chartSequentialColors = ["#F4F1EA", "#E5DED0", "#D1C5B0", "#B5A58B", "#8E7A5F", "#656D6F", "#455B64", "#2F4B57", "#1F3C4A", "#183442"]
+chartCategoricalColors = ["#23211E", "#7D5832", "#5A6B5C", "#8C7B6B", "#B48A5A", "#4A463F", "#9E9488"]
+chartSequentialColors = ["#F3F0E9", "#E5DED0", "#D1C5B0", "#B5A58B", "#8E7A5F", "#656D6F", "#4A463F", "#383530", "#2C2925", "#23211E"]
 
 [theme.sidebar]
 backgroundColor = "#EFECE4"

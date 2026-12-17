@@ -16,11 +16,11 @@
       -webkit-user-select: none;
     }
     #root {
-      background: linear-gradient(180deg, #ffffff 0%, #fcfbf8 100%);
-      border: 1px solid #e2ddd2;
-      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(252, 249, 243, 0.96) 0%, rgba(247, 244, 237, 0.92) 100%);
+      border: 1px solid rgba(226, 221, 210, 0.95);
+      border-radius: 22px;
       padding: 18px 20px;
-      box-shadow: 0 12px 30px rgba(20, 30, 38, 0.06);
+      box-shadow: 0 14px 34px rgba(24, 22, 19, 0.06);
     }
     .top, .foot, .nav {
       display: flex;
@@ -58,7 +58,7 @@
     button {
       border: 1px solid #e2ddd2;
       background: #faf8f4;
-      color: #183442;
+      color: #23211e;
       border-radius: 999px;
       padding: 6px 12px;
       cursor: pointer;
@@ -66,15 +66,15 @@
       transition: all 0.16s ease;
     }
     button:hover {
-      background: #183442;
+      background: #23211e;
       color: #fff;
-      border-color: #183442;
+      border-color: #23211e;
       transform: translateY(-1px);
     }
     button.active-preset {
-      background: #183442;
+      background: #23211e;
       color: #fff;
-      border-color: #183442;
+      border-color: #23211e;
     }
     .nav {
       margin-bottom: 10px;
@@ -167,23 +167,23 @@
       text-decoration-color: rgba(195, 199, 202, 0.55);
     }
     .day.today:not(.start):not(.end) {
-      border: 1.5px solid #8e6334;
+      border: 1.5px solid #825b34;
       font-weight: 700;
     }
     .day.range {
-      background: #e3eef3;
+      background: #efe7da;
       border-radius: 0;
-      color: #183442;
+      color: #23211e;
       font-weight: 600;
     }
     .day.preview.range {
-      background: rgba(24, 52, 66, 0.15);
+      background: rgba(130, 91, 52, 0.16);
     }
     .day.start, .day.end {
-      background: linear-gradient(135deg, #183442 0%, #264c5f 100%);
+      background: linear-gradient(135deg, #23211e 0%, #443f38 100%);
       color: #fff;
       font-weight: 700;
-      box-shadow: 0 4px 12px rgba(24, 52, 66, 0.25);
+      box-shadow: 0 4px 12px rgba(24, 22, 19, 0.25);
       z-index: 2;
     }
     .day.start { border-radius: 999px 0 0 999px; }
@@ -217,14 +217,14 @@
       padding: 6px 12px;
       font-size: 12px;
     }
-    .pill b { color: #183442; }
+    .pill b { color: #23211e; }
     .arrow {
-      color: #8e6334;
+      color: #825b34;
       font-weight: 700;
       font-size: 13px;
     }
     .duration {
-      background: #183442;
+      background: #23211e;
       color: #fff;
       border-radius: 999px;
       padding: 6px 14px;

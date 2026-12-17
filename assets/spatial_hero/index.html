@@ -1,0 +1,968 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: auto;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      color: #F7F5F0;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #stage {
+      position: relative;
+      width: 100%;
+      border-radius: 28px;
+      overflow: hidden;
+      padding: 22px 24px 22px 24px;
+      background-color: #171513;
+      background-size: cover;
+      background-position: center;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 26px 60px rgba(15, 14, 12, 0.24);
+    }
+
+    /* Warm ambient room lighting & floor reflection vignette */
+    .stage-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 84% 38%, rgba(218, 155, 82, 0.18) 0%, transparent 46%),
+        radial-gradient(circle at 18% 28%, rgba(255, 255, 255, 0.06) 0%, transparent 45%),
+        linear-gradient(180deg, rgba(16, 15, 14, 0.56) 0%, rgba(16, 15, 14, 0.34) 48%, rgba(12, 11, 10, 0.78) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .stage-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Top Spatial Explorer Bar (matches reference address/control bar) */
+    .explorer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: min(820px, 100%);
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(34, 31, 29, 0.62);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      flex-wrap: wrap;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.88);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+      padding: 0;
+    }
+
+    .icon-circle:hover {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.34);
+      transform: scale(1.04);
+    }
+
+    .search-capsule {
+      flex: 1;
+      min-width: 190px;
+      height: 34px;
+      border-radius: 999px;
+      background: rgba(15, 14, 13, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 14px;
+    }
+
+    .search-capsule svg {
+      flex-shrink: 0;
+      opacity: 0.65;
+    }
+
+    .search-capsule input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #F7F5F0;
+      font: 500 12.5px inherit;
+      letter-spacing: 0.1px;
+    }
+
+    .search-capsule input::placeholder {
+      color: rgba(247, 245, 240, 0.52);
+    }
+
+    .cat-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .cat-pill {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(247, 245, 240, 0.7);
+      font: 600 11.5px inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .cat-pill:hover {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cat-pill.active {
+      color: #161514;
+      background: rgba(247, 245, 240, 0.94);
+      border-color: rgba(255, 255, 255, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+
+    /* Left Floating Vertical Glass Quick-Dock */
+    .side-dock {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 7px;
+      border-radius: 999px;
+      background: rgba(34, 31, 29, 0.58);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32);
+    }
+
+    /* 3D Coverflow Stage */
+    .coverflow-viewport {
+      position: relative;
+      width: 100%;
+      height: 446px;
+      margin: 16px 0 12px 0;
+      perspective: 1350px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: pan-y;
+    }
+
+    .cf-card {
+      position: absolute;
+      width: 344px;
+      height: 432px;
+      border-radius: 26px;
+      overflow: hidden;
+      background: rgba(30, 28, 26, 0.76);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow:
+        0 30px 68px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition:
+        transform 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.45s ease,
+        filter 0.45s ease,
+        border-color 0.3s ease;
+      cursor: pointer;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+
+    .cf-card img.card-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.6s ease;
+    }
+
+    .cf-card.is-center:hover img.card-photo {
+      transform: scale(1.025);
+    }
+
+    .cf-card-shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg,
+          rgba(18, 16, 15, 0.22) 0%,
+          rgba(18, 16, 15, 0.04) 34%,
+          rgba(18, 16, 15, 0.76) 62%,
+          rgba(16, 15, 14, 0.96) 100%);
+      pointer-events: none;
+    }
+
+    .cf-card:not(.is-center) .cf-card-shade {
+      background: linear-gradient(180deg,
+          rgba(16, 15, 14, 0.26) 0%,
+          rgba(16, 15, 14, 0.35) 55%,
+          rgba(14, 13, 12, 0.88) 100%);
+    }
+
+    /* Card Top Overlay Controls (only visible on active center card) */
+    .cf-top-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 4;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .cf-card.is-center .cf-top-bar {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .glass-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(30, 28, 26, 0.58);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #FFFFFF;
+      font: 600 12px inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .glass-pill-btn:hover:not(:disabled) {
+      background: rgba(247, 245, 240, 0.95);
+      color: #161514;
+      border-color: #FFFFFF;
+    }
+
+    .glass-pill-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .stock-tag {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: rgba(22, 20, 19, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4ADE80;
+    }
+
+    .status-dot.warn {
+      background: #FBBF24;
+    }
+
+    .status-dot.off {
+      background: #F87171;
+    }
+
+    /* Center Card Full Info vs Wing Card Compact Info */
+    .cf-body-center {
+      position: absolute;
+      left: 22px;
+      right: 22px;
+      bottom: 20px;
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .cf-card.is-center .cf-body-center {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .cf-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .cf-title {
+      font-size: 23px;
+      font-weight: 600;
+      letter-spacing: -0.45px;
+      line-height: 1.18;
+      color: #FFFFFF;
+      margin: 0;
+    }
+
+    .cf-counter {
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.62);
+      flex-shrink: 0;
+    }
+
+    .cf-desc {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: rgba(247, 245, 240, 0.78);
+      margin: 0 0 12px 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .cf-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      color: rgba(247, 245, 240, 0.72);
+    }
+
+    .cf-loc {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cf-body-wing {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 20px;
+      z-index: 4;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    .cf-card.is-center .cf-body-wing {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .wing-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.94);
+      letter-spacing: -0.2px;
+      margin-bottom: 3px;
+      line-height: 1.25;
+    }
+
+    .wing-sub {
+      font-size: 11.5px;
+      color: rgba(247, 245, 240, 0.66);
+    }
+
+    /* Bottom Spatial Controller Dock Capsule */
+    .bottom-dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      width: min(440px, 96%);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(34, 31, 29, 0.68);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .dock-center {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .dock-thumb {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      flex-shrink: 0;
+    }
+
+    .dock-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dock-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dock-sub {
+      font-size: 11px;
+      color: rgba(247, 245, 240, 0.66);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    /* Pagination Dots */
+    .dots-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      min-height: 10px;
+    }
+
+    .dot-btn {
+      width: 6px;
+      height: 6px;
+      padding: 0;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.34);
+      cursor: pointer;
+      transition: all 0.24s ease;
+    }
+
+    .dot-btn.active {
+      width: 20px;
+      background: rgba(255, 255, 255, 0.94);
+    }
+
+    .empty-state {
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 14px;
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    @media (max-width: 780px) {
+      .side-dock {
+        display: none;
+      }
+
+      .cf-card {
+        width: 286px;
+        height: 396px;
+      }
+
+      .coverflow-viewport {
+        height: 410px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="stage">
+    <div class="stage-scrim"></div>
+    <div class="side-dock">
+      <button type="button" class="icon-circle" id="dock-katalog" title="Buka Katalog Lengkap" aria-label="Katalog">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+      </button>
+      <button type="button" class="icon-circle" id="dock-return" title="Jadwal & Pengembalian"
+        aria-label="Pengembalian">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+      </button>
+      <button type="button" class="icon-circle" id="dock-guide" title="Panduan Peminjaman" aria-label="Panduan">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="stage-content">
+      <div class="explorer-bar">
+        <div class="bar-group">
+          <button type="button" class="icon-circle" id="top-grid" title="Semua Katalog">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+          </button>
+          <button type="button" class="icon-circle" id="top-prev" title="Sebelumnya">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <button type="button" class="icon-circle" id="top-next" title="Berikutnya">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="search-capsule">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input id="search-input" type="text" placeholder="Jelajahi fasilitas kampus..." autocomplete="off">
+        </div>
+
+        <div class="cat-pills" id="cat-pills"></div>
+      </div>
+
+      <div class="coverflow-viewport" id="viewport"></div>
+
+      <div class="bottom-dock">
+        <button type="button" class="icon-circle" id="bot-prev" title="Sebelumnya">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <div class="dock-center">
+          <img id="dock-thumb" class="dock-thumb" src="" alt="">
+          <div class="dock-info">
+            <div class="dock-title" id="dock-title">RuangKampus</div>
+            <div class="dock-sub" id="dock-sub">Pilih fasilitas untuk meminjam</div>
+          </div>
+        </div>
+        <button type="button" class="icon-circle" id="bot-borrow" title="Pinjam Fasilitas Ini">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M7 17 17 7" />
+            <path d="M8 7h9v9" />
+          </svg>
+        </button>
+        <button type="button" class="icon-circle" id="bot-next" title="Berikutnya">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="dots-row" id="dots-row"></div>
+    </div>
+  </div>
+
+  <script>
+    let allItems = [];
+    let categories = [];
+    let filtered = [];
+    let activeIdx = 0;
+    let selectedCat = "Semua";
+    let searchQuery = "";
+    let statusLine = "";
+    let lastSentHeight = 0;
+    let lastPayloadSig = "";
+
+    function postToStreamlit(type, extra) {
+      window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, extra || {}), "*");
+    }
+
+    function sendAction(payload) {
+      postToStreamlit("streamlit:setComponentValue", {
+        value: Object.assign({ nonce: Date.now() }, payload),
+        dataType: "json",
+      });
+    }
+
+    function updateHeight() {
+      const stage = document.getElementById("stage");
+      if (!stage) return;
+      const h = Math.ceil(stage.getBoundingClientRect().height) + 4;
+      if (h > 0 && h !== lastSentHeight) {
+        lastSentHeight = h;
+        postToStreamlit("streamlit:setFrameHeight", { height: h });
+      }
+    }
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function applyFilter(resetIdx) {
+      const q = searchQuery.trim().toLowerCase();
+      filtered = allItems.filter((it) => {
+        const catOk = selectedCat === "Semua" || it.kategori === selectedCat;
+        if (!catOk) return false;
+        if (!q) return true;
+        const hay = `${it.kode} ${it.nama} ${it.lokasi} ${it.keterangan} ${it.kategori}`.toLowerCase();
+        return hay.includes(q);
+      });
+      if (resetIdx || activeIdx >= filtered.length) {
+        activeIdx = 0;
+      }
+      buildCards();
+      updatePositions();
+    }
+
+    function renderCategories() {
+      const wrap = document.getElementById("cat-pills");
+      const opts = ["Semua"].concat(categories);
+      wrap.innerHTML = opts
+        .map((c) => `<button type="button" class="cat-pill ${c === selectedCat ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`)
+        .join("");
+      wrap.querySelectorAll(".cat-pill").forEach((btn) => {
+        btn.onclick = () => {
+          selectedCat = btn.getAttribute("data-cat") || "Semua";
+          renderCategories();
+          applyFilter(true);
+        };
+      });
+    }
+
+    function signedOffset(idx, center, len) {
+      if (len <= 1) return 0;
+      let diff = idx - center;
+      if (len >= 5) {
+        const half = Math.floor(len / 2);
+        if (diff > half) diff -= len;
+        if (diff < -half) diff += len;
+      }
+      return diff;
+    }
+
+    function buildCards() {
+      const vp = document.getElementById("viewport");
+      const dots = document.getElementById("dots-row");
+
+      if (!filtered.length) {
+        vp.innerHTML = `<div class="empty-state">Tidak ada fasilitas yang cocok dengan filter saat ini.</div>`;
+        dots.innerHTML = "";
+        updateDock(null);
+        updateHeight();
+        return;
+      }
+
+      vp.innerHTML = filtered
+        .map((it, idx) => {
+          const dotCls = !it.can_pick ? "off" : it.stok <= 2 ? "warn" : "";
+          const actionLabel = it.can_pick ? "Pinjam Fasilitas" : "Tidak Tersedia";
+          return `
+            <div class="cf-card" data-idx="${idx}">
+              <img class="card-photo" src="${esc(it.img)}" alt="${esc(it.nama)}">
+              <div class="cf-card-shade"></div>
+
+              <div class="cf-top-bar">
+                <button type="button" class="glass-pill-btn borrow-trigger" data-kode="${esc(it.kode)}" ${it.can_pick ? "" : "disabled"}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+                  <span>${actionLabel}</span>
+                </button>
+                <div class="stock-tag">
+                  <span class="status-dot ${dotCls}"></span>
+                  <span>${it.stok} unit</span>
+                </div>
+              </div>
+
+              <div class="cf-body-center">
+                <div class="cf-title-row">
+                  <h3 class="cf-title">${esc(it.nama)}</h3>
+                  <span class="cf-counter">${idx + 1} / ${filtered.length}</span>
+                </div>
+                <p class="cf-desc">${esc(it.keterangan || "Fasilitas akademik kampus siap dipinjam.")}</p>
+                <div class="cf-meta">
+                  <span class="cf-loc">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    ${esc(it.lokasi || "Area Kampus")}
+                  </span>
+                  <span>${esc(it.kategori)} · Maks ${it.maks_hari}h</span>
+                </div>
+              </div>
+
+              <div class="cf-body-wing">
+                <div class="wing-title">${esc(it.nama)}</div>
+                <div class="wing-sub">${esc(it.lokasi || it.kategori)}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      dots.innerHTML = filtered
+        .map((_, idx) => `<button type="button" class="dot-btn" data-dot="${idx}" aria-label="Item ${idx + 1}"></button>`)
+        .join("");
+
+      vp.querySelectorAll(".cf-card").forEach((card) => {
+        const idx = Number(card.getAttribute("data-idx"));
+        card.onclick = (e) => {
+          if (e.target.closest(".borrow-trigger")) return;
+          if (idx !== activeIdx) {
+            activeIdx = idx;
+            updatePositions();
+          }
+        };
+      });
+
+      vp.querySelectorAll(".borrow-trigger").forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const kode = btn.getAttribute("data-kode");
+          if (kode) sendAction({ action: "borrow", kode: kode });
+        };
+      });
+
+      dots.querySelectorAll(".dot-btn").forEach((d) => {
+        d.onclick = () => {
+          activeIdx = Number(d.getAttribute("data-dot"));
+          updatePositions();
+        };
+      });
+    }
+
+    function updateDock(item) {
+      const thumb = document.getElementById("dock-thumb");
+      const title = document.getElementById("dock-title");
+      const sub = document.getElementById("dock-sub");
+      const borrowBtn = document.getElementById("bot-borrow");
+
+      if (!item) {
+        thumb.style.visibility = "hidden";
+        title.textContent = "Tidak ada item";
+        sub.textContent = "Ubah kata kunci atau filter kategori";
+        borrowBtn.disabled = true;
+        return;
+      }
+
+      thumb.style.visibility = "visible";
+      thumb.src = item.img;
+      title.textContent = `${item.kategori} · ${item.kode}`;
+      sub.textContent = statusLine || `${item.lokasi || "Kampus"} · ${item.stok} unit tersedia`;
+      borrowBtn.disabled = !item.can_pick;
+      borrowBtn.style.opacity = item.can_pick ? "1" : "0.4";
+    }
+
+    function updatePositions() {
+      const len = filtered.length;
+      if (!len) return;
+      const cards = document.querySelectorAll(".cf-card");
+      const mobile = window.innerWidth < 780;
+      const step1 = mobile ? 165 : 242;
+      const step2 = mobile ? 275 : 418;
+
+      cards.forEach((card) => {
+        const idx = Number(card.getAttribute("data-idx"));
+        const rel = signedOffset(idx, activeIdx, len);
+        card.classList.toggle("is-center", rel === 0);
+
+        if (rel === 0) {
+          card.style.transform = "translate3d(0px, 0px, 0px) rotateY(0deg) scale(1)";
+          card.style.opacity = "1";
+          card.style.zIndex = "10";
+          card.style.pointerEvents = "auto";
+          card.style.filter = "brightness(1)";
+        } else if (Math.abs(rel) === 1) {
+          const dir = rel < 0 ? -1 : 1;
+          card.style.transform = `translate3d(${dir * step1}px, 12px, -135px) rotateY(${-dir * 26}deg) scale(0.87)`;
+          card.style.opacity = "0.88";
+          card.style.zIndex = "7";
+          card.style.pointerEvents = "auto";
+          card.style.filter = "brightness(0.82)";
+        } else if (Math.abs(rel) === 2) {
+          const dir = rel < 0 ? -1 : 1;
+          card.style.transform = `translate3d(${dir * step2}px, 24px, -265px) rotateY(${-dir * 35}deg) scale(0.75)`;
+          card.style.opacity = "0.62";
+          card.style.zIndex = "4";
+          card.style.pointerEvents = "auto";
+          card.style.filter = "brightness(0.68)";
+        } else {
+          const dir = rel < 0 ? -1 : 1;
+          card.style.transform = `translate3d(${dir * (step2 + 120)}px, 34px, -380px) rotateY(${-dir * 40}deg) scale(0.62)`;
+          card.style.opacity = "0";
+          card.style.zIndex = "1";
+          card.style.pointerEvents = "none";
+        }
+      });
+
+      document.querySelectorAll(".dot-btn").forEach((d, idx) => {
+        d.classList.toggle("active", idx === activeIdx);
+      });
+
+      updateDock(filtered[activeIdx]);
+      updateHeight();
+    }
+
+    function stepCarousel(delta) {
+      if (!filtered.length) return;
+      activeIdx = (activeIdx + delta + filtered.length) % filtered.length;
+      updatePositions();
+    }
+
+    // Controls binding
+    document.getElementById("top-prev").onclick = () => stepCarousel(-1);
+    document.getElementById("bot-prev").onclick = () => stepCarousel(-1);
+    document.getElementById("top-next").onclick = () => stepCarousel(1);
+    document.getElementById("bot-next").onclick = () => stepCarousel(1);
+
+    document.getElementById("top-grid").onclick = () => sendAction({ action: "page", page: "Katalog" });
+    document.getElementById("dock-katalog").onclick = () => sendAction({ action: "page", page: "Katalog" });
+    document.getElementById("dock-return").onclick = () => sendAction({ action: "page", page: "Pengembalian" });
+    document.getElementById("dock-guide").onclick = () => sendAction({ action: "guide" });
+
+    document.getElementById("bot-borrow").onclick = () => {
+      const cur = filtered[activeIdx];
+      if (cur && cur.can_pick) sendAction({ action: "borrow", kode: cur.kode });
+    };
+
+    document.getElementById("search-input").oninput = (e) => {
+      searchQuery = e.target.value || "";
+      applyFilter(true);
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      if (e.key === "ArrowLeft") stepCarousel(-1);
+      if (e.key === "ArrowRight") stepCarousel(1);
+    });
+
+    // Pointer swipe / drag gesture on coverflow viewport
+    let swipeStartX = null;
+    const vpEl = document.getElementById("viewport");
+    vpEl.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button")) return;
+      swipeStartX = e.clientX;
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (swipeStartX === null) return;
+      const dx = e.clientX - swipeStartX;
+      swipeStartX = null;
+      if (Math.abs(dx) > 42) {
+        stepCarousel(dx < 0 ? 1 : -1);
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      lastSentHeight = 0;
+      updatePositions();
+    });
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "streamlit:render") return;
+      const args = event.data.args || {};
+      const data = args.data || args;
+
+      const stage = document.getElementById("stage");
+      if (data.bg_uri) {
+        stage.style.backgroundImage = `url("${data.bg_uri}")`;
+      }
+
+      statusLine = data.status_line || "";
+      if (data.placeholder) {
+        document.getElementById("search-input").placeholder = data.placeholder;
+      }
+
+      const sig = JSON.stringify({ items: (data.items || []).map((x) => [x.kode, x.stok, x.kondisi, x.nama]), cats: data.categories });
+      if (sig !== lastPayloadSig) {
+        lastPayloadSig = sig;
+        allItems = data.items || [];
+        categories = data.categories || [];
+        renderCategories();
+        applyFilter(false);
+      } else {
+        updateDock(filtered[activeIdx]);
+      }
+
+      requestAnimationFrame(() => {
+        lastSentHeight = 0;
+        updateHeight();
+      });
+    });
+
+    postToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+  </script>
+</body>
+
+</html>

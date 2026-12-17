@@ -1,10 +1,18 @@
-from __future__ import annotations
-
 from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
-from logic import (
+from modul.helpers import (
+    DATA,
+    confirm_cancel_trx_dialog,
+    confirm_delete_dialog,
+    logout_session,
+    render_arch_kpi_strip,
+    resolve_form_image,
+    section_header,
+    show_admin_feedback_dialog,
+)
+from modul.logic import (
     DEFAULT_CONDITIONS,
     add_category,
     add_item,
@@ -26,27 +34,13 @@ from logic import (
     update_item,
     verify_admin_password,
 )
-from ui import (
-    DATA,
-    confirm_cancel_trx_dialog,
-    confirm_delete_dialog,
-    logout_session,
-    resolve_form_image,
-    section_header,
-    show_admin_feedback_dialog,
-)
 
 
-def _set_feedback(ok: bool, title: str, message: str, detail: str = "") -> None:
-    st.session_state.admin_feedback = {
-        "ok": ok,
-        "title": title,
-        "message": message,
-        "detail": detail,
-    }
+def _set_feedback(ok, title, message, detail=""):
+    st.session_state.admin_feedback = {"ok": ok, "title": title, "message": message, "detail": detail}
 
 
-def _render_login() -> None:
+def _render_login():
     col_login, col_info = st.columns([1.1, 1.0], gap="large")
     with col_login:
         with st.container(border=True):
@@ -65,59 +59,46 @@ def _render_login() -> None:
         with st.container(border=True):
             st.subheader(":material/admin_panel_settings: Hak akses administrator")
             st.markdown(
-                """
-                - **Kelola fasilitas lengkap**: tambah item, ubah detail/foto, serta edit massal lewat tabel.
-                - **Kelola transaksi**: proses pengembalian, perpanjang tenggat pinjam, atau batalkan transaksi.
-                - **Laporan & analitik**: filter periode, grafik interaktif, utilisasi stok, dan ekspor CSV/TXT.
-                - **Pengaturan dinamis**: kelola kategori, atur tarif denda, dan perbarui kata sandi.
-                """
+                "- **Kelola fasilitas lengkap**: tambah item, ubah detail/foto, serta edit massal lewat tabel.\n"
+                "- **Kelola transaksi**: proses pengembalian, perpanjang tenggat pinjam, atau batalkan transaksi.\n"
+                "- **Laporan & analitik**: filter periode, grafik interaktif, utilisasi stok, dan ekspor CSV/TXT.\n"
+                "- **Pengaturan dinamis**: kelola kategori, atur tarif layanan/denda, dan perbarui kata sandi."
             )
 
 
-def _render_inventory_tab(inventory: pd.DataFrame, categories: list[str], settings: dict) -> None:
-    edit_mode = st.radio(
-        "Mode pengelolaan",
-        ["Form detail (Tambah & Ubah)", "Editor tabel cepat (Bulk)"],
-        horizontal=True,
-        key="admin_inv_mode",
+def _render_bulk_editor(inventory, categories):
+    st.caption("Edit stok, nama, kategori, lokasi, kondisi, dan keterangan banyak item sekaligus pada tabel di bawah ini.")
+    edited_df = st.data_editor(
+        inventory[["kode", "nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]],
+        key="admin_bulk_editor",
+        hide_index=True,
+        disabled=["kode"],
+        column_config={
+            "kode": st.column_config.TextColumn("Kode"),
+            "nama": st.column_config.TextColumn("Nama", required=True),
+            "kategori": st.column_config.SelectboxColumn("Kategori", options=categories, required=True),
+            "stok": st.column_config.NumberColumn("Stok", min_value=0, max_value=10000, step=1, required=True),
+            "lokasi": st.column_config.TextColumn("Lokasi"),
+            "kondisi": st.column_config.SelectboxColumn("Kondisi", options=DEFAULT_CONDITIONS, required=True),
+            "maks_hari": st.column_config.NumberColumn("Maks (Hari)", min_value=1, max_value=90, step=1, required=True),
+            "keterangan": st.column_config.TextColumn("Keterangan"),
+        },
     )
+    if st.button("Simpan perubahan tabel", type="primary", icon=":material/save:", key="save_bulk_table_btn"):
+        try:
+            if edited_df["nama"].astype(str).str.strip().eq("").any():
+                raise ValueError("Nama fasilitas tidak boleh ada yang kosong.")
+            merged = inventory.copy()
+            for col in ["nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]:
+                merged[col] = edited_df[col]
+            save_inventory(DATA, merged)
+            _set_feedback(True, "Perubahan Tabel Berhasil Disimpan", f"Sebanyak **{len(merged)}** data fasilitas berhasil diperbarui.")
+        except Exception as err:
+            _set_feedback(False, "Tidak Berhasil Diubah", str(err))
+        st.rerun()
 
-    if edit_mode != "Form detail (Tambah & Ubah)":
-        st.caption("Edit stok, nama, kategori, lokasi, kondisi, dan keterangan banyak item sekaligus pada tabel di bawah ini.")
-        edited_df = st.data_editor(
-            inventory[["kode", "nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]],
-            key="admin_bulk_editor",
-            hide_index=True,
-            disabled=["kode"],
-            column_config={
-                "kode": st.column_config.TextColumn("Kode"),
-                "nama": st.column_config.TextColumn("Nama", required=True),
-                "kategori": st.column_config.SelectboxColumn("Kategori", options=categories, required=True),
-                "stok": st.column_config.NumberColumn("Stok", min_value=0, max_value=10000, step=1, required=True),
-                "lokasi": st.column_config.TextColumn("Lokasi"),
-                "kondisi": st.column_config.SelectboxColumn("Kondisi", options=DEFAULT_CONDITIONS, required=True),
-                "maks_hari": st.column_config.NumberColumn("Maks (Hari)", min_value=1, max_value=90, step=1, required=True),
-                "keterangan": st.column_config.TextColumn("Keterangan"),
-            },
-        )
-        if st.button("Simpan perubahan tabel", type="primary", icon=":material/save:", key="save_bulk_table_btn"):
-            try:
-                if edited_df["nama"].astype(str).str.strip().eq("").any():
-                    raise ValueError("Nama fasilitas tidak boleh ada yang kosong.")
-                merged = inventory.copy()
-                for col in ["nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]:
-                    merged[col] = edited_df[col]
-                save_inventory(DATA, merged)
-                _set_feedback(
-                    True,
-                    "Perubahan Tabel Berhasil Disimpan",
-                    f"Sebanyak **{len(merged)}** data fasilitas berhasil diperbarui.",
-                )
-            except (ValueError, Exception) as err:
-                _set_feedback(False, "Tidak Berhasil Diubah", str(err))
-            st.rerun()
-        return
 
+def _render_add_form(categories, settings):
     with st.expander("Tambah fasilitas atau item baru", icon=":material/add_circle:", expanded=False):
         with st.form("admin_add_item_form", clear_on_submit=True, border=False):
             a1, a2, a3 = st.columns(3)
@@ -151,31 +132,18 @@ def _render_inventory_tab(inventory: pd.DataFrame, categories: list[str], settin
                     _set_feedback(False, "Tidak Berhasil Ditambahkan", str(err))
                 st.rerun()
 
-    inventory = load_inventory(DATA)
-    if inventory.empty:
-        st.info("Belum ada fasilitas terdaftar.", icon=":material/inventory_2:")
-        return
 
-    st.dataframe(
-        inventory[["kode", "nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]],
-        hide_index=True,
-        column_config={
-            "kode": st.column_config.TextColumn("Kode"),
-            "nama": st.column_config.TextColumn("Nama"),
-            "kategori": st.column_config.TextColumn("Kategori"),
-            "stok": st.column_config.NumberColumn("Stok"),
-            "lokasi": st.column_config.TextColumn("Lokasi"),
-            "kondisi": st.column_config.TextColumn("Kondisi"),
-            "maks_hari": st.column_config.NumberColumn("Maks (Hari)"),
-            "keterangan": st.column_config.TextColumn("Keterangan"),
-        },
-    )
-
+def _render_edit_form(inventory):
     section_header("Ubah detail fasilitas apapun", "Pilih item untuk mengubah kode, nama, kategori, stok, lokasi, kondisi, foto, atau keterangannya.")
+
+    label_edit = {}
+    for _, row in inventory.iterrows():
+        label_edit[row["kode"]] = f"{row['kode']} — {row['nama']}"
+
     sel_edit_code = st.selectbox(
         "Pilih item untuk diubah",
         inventory["kode"].tolist(),
-        format_func=lambda k: f"{k} — {inventory.loc[inventory['kode'] == k, 'nama'].iloc[0]}",
+        format_func=label_edit.get,
         key="admin_edit_select",
     )
     row_edit = inventory.loc[inventory["kode"] == sel_edit_code].iloc[0]
@@ -228,7 +196,42 @@ def _render_inventory_tab(inventory: pd.DataFrame, categories: list[str], settin
             st.rerun()
 
 
-def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> None:
+def _render_inventory_tab(inventory, categories, settings):
+    edit_mode = st.radio(
+        "Mode pengelolaan",
+        ["Form detail (Tambah & Ubah)", "Editor tabel cepat (Bulk)"],
+        horizontal=True,
+        key="admin_inv_mode",
+    )
+
+    if edit_mode != "Form detail (Tambah & Ubah)":
+        _render_bulk_editor(inventory, categories)
+        return
+
+    _render_add_form(categories, settings)
+    inventory = load_inventory(DATA)
+    if inventory.empty:
+        st.info("Belum ada fasilitas terdaftar.", icon=":material/inventory_2:")
+        return
+
+    st.dataframe(
+        inventory[["kode", "nama", "kategori", "stok", "lokasi", "kondisi", "maks_hari", "keterangan"]],
+        hide_index=True,
+        column_config={
+            "kode": st.column_config.TextColumn("Kode"),
+            "nama": st.column_config.TextColumn("Nama"),
+            "kategori": st.column_config.TextColumn("Kategori"),
+            "stok": st.column_config.NumberColumn("Stok"),
+            "lokasi": st.column_config.TextColumn("Lokasi"),
+            "kondisi": st.column_config.TextColumn("Kondisi"),
+            "maks_hari": st.column_config.NumberColumn("Maks (Hari)"),
+            "keterangan": st.column_config.TextColumn("Keterangan"),
+        },
+    )
+    _render_edit_form(inventory)
+
+
+def _render_transactions_tab(transactions, fine_per_day):
     enriched_trx = enrich_transactions_status(transactions, fine_per_day)
     t_f1, t_f2 = st.columns([1.2, 2.2])
     t_status = t_f1.selectbox("Filter status", ["Semua", "Dipinjam", "Dikembalikan", "Terlambat"], key="adm_trx_status")
@@ -263,6 +266,13 @@ def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> N
     if active_adm.empty:
         return
 
+    label_ret = {}
+    label_mod = {}
+    for _, row in active_adm.iterrows():
+        tid = row["id_transaksi"]
+        label_ret[tid] = f"{tid} — {row['nama']} / {row['nama_item']}"
+        label_mod[tid] = f"{tid} — {row['nama']} (Tempo {row['jatuh_tempo']})"
+
     section_header("Tindakan transaksi aktif", "Proses pengembalian, perpanjang tenggat, atau batalkan transaksi.")
     act_c1, act_c2 = st.columns(2, gap="medium")
 
@@ -270,11 +280,7 @@ def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> N
         with st.container(border=True):
             st.markdown("**Proses pengembalian**")
             with st.form("adm_return_form", border=False):
-                tid_ret = st.selectbox(
-                    "ID transaksi aktif",
-                    active_adm["id_transaksi"].tolist(),
-                    format_func=lambda t: f"{t} — {active_adm.loc[active_adm['id_transaksi'] == t, 'nama'].iloc[0]} / {active_adm.loc[active_adm['id_transaksi'] == t, 'nama_item'].iloc[0]}",
-                )
+                tid_ret = st.selectbox("ID transaksi aktif", active_adm["id_transaksi"].tolist(), format_func=label_ret.get)
                 ret_dt = st.date_input("Tanggal kembali", value=date.today(), format="DD/MM/YYYY")
                 if st.form_submit_button("Konfirmasi kembali", type="primary", icon=":material/assignment_return:"):
                     try:
@@ -287,12 +293,7 @@ def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> N
     with act_c2:
         with st.container(border=True):
             st.markdown("**Perpanjang tenggat / batalkan**")
-            tid_mod = st.selectbox(
-                "Pilih transaksi",
-                active_adm["id_transaksi"].tolist(),
-                format_func=lambda t: f"{t} — {active_adm.loc[active_adm['id_transaksi'] == t, 'nama'].iloc[0]} (Tempo {active_adm.loc[active_adm['id_transaksi'] == t, 'jatuh_tempo'].iloc[0]})",
-                key="adm_mod_tid",
-            )
+            tid_mod = st.selectbox("Pilih transaksi", active_adm["id_transaksi"].tolist(), format_func=label_mod.get, key="adm_mod_tid")
             cur_due = date.fromisoformat(str(active_adm.loc[active_adm["id_transaksi"] == tid_mod, "jatuh_tempo"].iloc[0])[:10])
             new_due = st.date_input("Tenggat baru", value=max(date.today(), cur_due) + timedelta(days=3), format="DD/MM/YYYY", key="adm_new_due")
             b_ext, b_can = st.columns(2)
@@ -306,6 +307,7 @@ def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> N
             if b_can.button("Batalkan", icon=":material/delete_forever:", width="stretch", key="adm_cancel_trx_btn"):
                 st.session_state.confirm_cancel_tid = tid_mod
                 st.rerun()
+
             sel_pay_row = active_adm.loc[active_adm["id_transaksi"] == tid_mod].iloc[0]
             if sel_pay_row.get("status_bayar") != "Lunas":
                 if st.button("Tandai pembayaran lunas", icon=":material/payments:", width="stretch", key="adm_mark_paid_btn"):
@@ -314,14 +316,58 @@ def _render_transactions_tab(transactions: pd.DataFrame, fine_per_day: int) -> N
                     st.rerun()
 
 
-def _render_reports_tab(inventory: pd.DataFrame, transactions: pd.DataFrame, categories: list[str], settings: dict) -> None:
+def _render_report_charts(rep_df, inventory, transactions):
+    ch1, ch2 = st.columns(2, gap="medium")
+    with ch1:
+        with st.container(border=True):
+            st.markdown("**Peminjaman berdasarkan kategori**")
+            cat_agg = rep_df.groupby("kategori", as_index=False).agg(Transaksi=("id_transaksi", "count"), Unit=("jumlah", "sum"))
+            st.bar_chart(cat_agg.set_index("kategori")[["Transaksi", "Unit"]], height=260, color=["#23211E", "#7D5832"])
+
+    with ch2:
+        with st.container(border=True):
+            st.markdown("**Tren peminjaman harian**")
+            trend_agg = rep_df.groupby("tanggal_pinjam", as_index=False).agg(Transaksi=("id_transaksi", "count")).sort_values("tanggal_pinjam")
+            st.area_chart(trend_agg.set_index("tanggal_pinjam")[["Transaksi"]], height=260, color="#23211E")
+
+    ch3, ch4 = st.columns(2, gap="medium")
+    with ch3:
+        with st.container(border=True):
+            st.markdown("**Item paling sering dipinjam**")
+            top_agg = rep_df.groupby("nama_item", as_index=False).agg(Dipinjam=("jumlah", "sum")).sort_values("Dipinjam", ascending=False).head(6)
+            st.bar_chart(top_agg, x="nama_item", y="Dipinjam", horizontal=True, height=240, color="#8E6334")
+
+    with ch4:
+        with st.container(border=True):
+            st.markdown("**Ringkasan stok & pemakaian per kategori**")
+            active_by_item = transactions[transactions["status"] == "Dipinjam"].groupby("kode_barang")["jumlah"].sum()
+            inv_summary = inventory.copy()
+            inv_summary["dipinjam"] = inv_summary["kode"].map(active_by_item).fillna(0).astype(int)
+            cat_summary = inv_summary.groupby("kategori", as_index=False).agg(
+                Jenis=("kode", "count"), Stok_Tersedia=("stok", "sum"), Sedang_Dipinjam=("dipinjam", "sum")
+            )
+            total_cap = (cat_summary["Stok_Tersedia"] + cat_summary["Sedang_Dipinjam"]).replace(0, 1)
+            cat_summary["Utilisasi"] = (cat_summary["Sedang_Dipinjam"] / total_cap * 100).round(1)
+            st.dataframe(
+                cat_summary,
+                hide_index=True,
+                column_config={
+                    "kategori": st.column_config.TextColumn("Kategori"),
+                    "Jenis": st.column_config.NumberColumn("Jenis"),
+                    "Stok_Tersedia": st.column_config.NumberColumn("Tersedia"),
+                    "Sedang_Dipinjam": st.column_config.NumberColumn("Dipinjam"),
+                    "Utilisasi": st.column_config.ProgressColumn("Terpakai", min_value=0, max_value=100, format="%.1f%%"),
+                },
+            )
+
+
+def _render_reports_tab(inventory, transactions, categories, settings):
     section_header("Laporan operasional & analitik", "Filter periode, analisis tren peminjaman, dan unduh laporan.")
     if transactions.empty:
         st.info("Belum ada data transaksi untuk dilaporkan.", icon=":material/assessment:")
         return
 
-    fine_per_day = int(settings["fine_per_day"])
-    enriched_rep = enrich_transactions_status(transactions, fine_per_day)
+    enriched_rep = enrich_transactions_status(transactions, int(settings["fine_per_day"]))
     inv_cat_map = dict(zip(inventory["kode"], inventory["kategori"])) if len(inventory) else {}
     enriched_rep["kategori"] = enriched_rep["kode_barang"].map(inv_cat_map).fillna("Lainnya")
 
@@ -338,58 +384,18 @@ def _render_reports_tab(inventory: pd.DataFrame, transactions: pd.DataFrame, cat
     date_tuple = rep_range if isinstance(rep_range, tuple) and len(rep_range) == 2 else None
     rep_df = filter_transactions(enriched_rep, status=rep_status, query=rep_query, category=rep_cat, date_range=date_tuple)
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Transaksi (terfilter)", len(rep_df), border=True, height="stretch")
-    k2.metric("Aktif dipinjam", int((rep_df["status"] == "Dipinjam").sum()), border=True, height="stretch")
     total_loan_fee = int(pd.to_numeric(rep_df["biaya_pinjam"], errors="coerce").fillna(0).sum())
-    k3.metric("Total biaya layanan", money(total_loan_fee), border=True, height="stretch")
     total_fine = int(pd.to_numeric(rep_df["denda"], errors="coerce").fillna(0).sum())
-    k4.metric("Akumulasi denda tercatat", money(total_fine), border=True, height="stretch")
+    render_arch_kpi_strip([
+        ("TRANSAKSI", len(rep_df), "Sesuai filter aktif"),
+        ("DIPINJAM", int((rep_df["status"] == "Dipinjam").sum()), "Masih berjalan"),
+        ("BIAYA LAYANAN", money(total_loan_fee), "Total tarif pinjam"),
+        ("AKUMULASI DENDA", money(total_fine), "Denda tercatat"),
+    ])
     st.markdown("")
 
     if len(rep_df):
-        ch1, ch2 = st.columns(2, gap="medium")
-        with ch1:
-            with st.container(border=True):
-                st.markdown("**Peminjaman berdasarkan kategori**")
-                cat_agg = rep_df.groupby("kategori", as_index=False).agg(Transaksi=("id_transaksi", "count"), Unit=("jumlah", "sum"))
-                st.bar_chart(cat_agg.set_index("kategori")[["Transaksi", "Unit"]], height=260, color=["#183442", "#8E6334"])
-
-        with ch2:
-            with st.container(border=True):
-                st.markdown("**Tren peminjaman harian**")
-                trend_agg = rep_df.groupby("tanggal_pinjam", as_index=False).agg(Transaksi=("id_transaksi", "count")).sort_values("tanggal_pinjam")
-                st.area_chart(trend_agg.set_index("tanggal_pinjam")[["Transaksi"]], height=260, color="#183442")
-
-        ch3, ch4 = st.columns(2, gap="medium")
-        with ch3:
-            with st.container(border=True):
-                st.markdown("**Item paling sering dipinjam**")
-                top_agg = rep_df.groupby("nama_item", as_index=False).agg(Dipinjam=("jumlah", "sum")).sort_values("Dipinjam", ascending=False).head(6)
-                st.bar_chart(top_agg, x="nama_item", y="Dipinjam", horizontal=True, height=240, color="#8E6334")
-
-        with ch4:
-            with st.container(border=True):
-                st.markdown("**Ringkasan stok & pemakaian per kategori**")
-                active_by_item = transactions[transactions["status"] == "Dipinjam"].groupby("kode_barang")["jumlah"].sum()
-                inv_summary = inventory.copy()
-                inv_summary["dipinjam"] = inv_summary["kode"].map(active_by_item).fillna(0).astype(int)
-                cat_summary = inv_summary.groupby("kategori", as_index=False).agg(
-                    Jenis=("kode", "count"), Stok_Tersedia=("stok", "sum"), Sedang_Dipinjam=("dipinjam", "sum")
-                )
-                total_cap = (cat_summary["Stok_Tersedia"] + cat_summary["Sedang_Dipinjam"]).replace(0, 1)
-                cat_summary["Utilisasi"] = (cat_summary["Sedang_Dipinjam"] / total_cap * 100).round(1)
-                st.dataframe(
-                    cat_summary,
-                    hide_index=True,
-                    column_config={
-                        "kategori": st.column_config.TextColumn("Kategori"),
-                        "Jenis": st.column_config.NumberColumn("Jenis"),
-                        "Stok_Tersedia": st.column_config.NumberColumn("Tersedia"),
-                        "Sedang_Dipinjam": st.column_config.NumberColumn("Dipinjam"),
-                        "Utilisasi": st.column_config.ProgressColumn("Terpakai", min_value=0, max_value=100, format="%.1f%%"),
-                    },
-                )
+        _render_report_charts(rep_df, inventory, transactions)
 
     st.dataframe(
         rep_df[["id_transaksi", "nama", "nim", "kategori", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "status_bayar", "hari_terlambat", "denda"]],
@@ -411,8 +417,8 @@ def _render_reports_tab(inventory: pd.DataFrame, transactions: pd.DataFrame, cat
     dl3.download_button("Unduh ringkasan laporan (TXT)", summary_txt.encode("utf-8"), "ringkasan_laporan_ruangkampus.txt", "text/plain", icon=":material/description:", width="stretch", key="dl_summary_txt")
 
 
-def _render_settings_tab(categories: list[str], settings: dict) -> None:
-    section_header("Pengaturan sistem dinamis", "Kelola kategori fasilitas, aturan denda kampus, keamanan admin, dan data simulasi.")
+def _render_settings_tab(categories, settings):
+    section_header("Pengaturan sistem dinamis", "Kelola kategori fasilitas, aturan layanan & denda, keamanan admin, dan data simulasi.")
     cfg_l, cfg_r = st.columns(2, gap="large")
 
     with cfg_l:
@@ -510,7 +516,8 @@ def _render_settings_tab(categories: list[str], settings: dict) -> None:
             )
 
 
-def render_admin(inventory: pd.DataFrame, transactions: pd.DataFrame, categories: list[str], settings: dict) -> None:
+def render_admin(inventory, transactions, categories, settings):
+    """Halaman utama Panel Administrator."""
     section_header("Panel administrator", "Tambah atau ubah fasilitas secara dinamis, kelola transaksi, dan akses laporan analitik.")
 
     if not st.session_state.admin_ok:
@@ -532,7 +539,14 @@ def render_admin(inventory: pd.DataFrame, transactions: pd.DataFrame, categories
     elif st.session_state.get("admin_feedback"):
         show_admin_feedback_dialog(st.session_state.admin_feedback)
 
-    adm_top1, adm_top2 = st.columns([5, 1], vertical_alignment="center")
+    render_arch_kpi_strip([
+        ("KOLEKSI", f"{len(inventory)}+", "Jenis fasilitas"),
+        ("UNIT SIAP", int(inventory["stok"].sum()) if len(inventory) else 0, "Total stok tersedia"),
+        ("TRANSAKSI AKTIF", int((transactions["status"] == "Dipinjam").sum()) if len(transactions) else 0, "Sedang dipinjam"),
+        ("KATEGORI", len(categories), "Kategori terdaftar"),
+    ])
+
+    adm_top1, adm_top2 = st.columns([5, 1.15], vertical_alignment="center")
     adm_top1.badge("Administrator aktif", icon=":material/verified_user:", color="green")
     if adm_top2.button("Keluar admin", icon=":material/logout:", width="stretch", key="admin_logout_btn"):
         logout_session()

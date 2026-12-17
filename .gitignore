@@ -1,0 +1,19 @@
+# Virtual environment (setiap device membuat .venv sendiri)
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Runtime session & secrets lokal
+sessions.json
+.streamlit/secrets.toml
+*.log

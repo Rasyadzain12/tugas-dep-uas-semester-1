@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: transparent;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #1D1B18;
+      overflow: hidden;
+      padding: 4px 2px 12px 2px;
+    }
+
+    .stage {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      min-height: 610px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 22px 28px 22px 28px;
+      background-color: #EAE4D9;
+      background-size: cover;
+      background-position: right center;
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 28px 68px rgba(24, 20, 16, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(243, 239, 231, 0.34) 0%, rgba(243, 239, 231, 0.04) 24%, rgba(243, 239, 231, 0.04) 68%, rgba(24, 21, 18, 0.22) 100%),
+        radial-gradient(290px 140px at 93% 140px, rgba(243, 239, 231, 0.74), transparent 76%),
+        linear-gradient(96deg, rgba(243, 239, 231, 0.94) 0%, rgba(243, 239, 231, 0.80) 35%, rgba(243, 239, 231, 0.16) 62%, rgba(243, 239, 231, 0.02) 100%);
+      z-index: 0;
+    }
+
+    .stage > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* TOPBAR */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 2px 0;
+      color: #1B1A18;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #1B1A18;
+      color: #FAF8F4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: -0.6px;
+    }
+
+    .brand-text {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.6px;
+      text-transform: uppercase;
+      color: #1B1A18;
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px;
+      border-radius: 999px;
+      background: rgba(248, 245, 240, 0.80);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 10px 26px rgba(24, 22, 19, 0.07);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: #46423B;
+      font: 600 12.5px inherit;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover {
+      background: rgba(27, 26, 24, 0.07);
+      color: #1B1A18;
+    }
+
+    .nav-btn.active {
+      background: #23211E;
+      color: #FAF8F5;
+      box-shadow: 0 6px 14px rgba(24, 22, 19, 0.18);
+    }
+
+    .top-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 4px 12px 4px 5px;
+      border-radius: 999px;
+      background: rgba(248, 245, 240, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: 0 6px 18px rgba(24, 22, 19, 0.06);
+      color: #1D1B18;
+    }
+
+    .nav-user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #23211E 0%, #825B34 100%);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-user-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .nav-user-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1D1B18;
+      white-space: nowrap;
+    }
+
+    .nav-user-role {
+      font-size: 9.5px;
+      color: #6B655D;
+      white-space: nowrap;
+    }
+
+    .circle-glass-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.80);
+      background: rgba(248, 245, 240, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #1D1B18;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .circle-glass-btn:hover {
+      background: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    .cta-split-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #23211E;
+      color: #FAF8F5;
+      border: none;
+      border-radius: 999px;
+      padding: 4px 5px 4px 16px;
+      font: 600 12.5px inherit;
+      cursor: pointer;
+      box-shadow: 0 10px 22px rgba(24, 22, 19, 0.22);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .cta-split-btn:hover {
+      background: #141311;
+      transform: translateY(-1px);
+    }
+
+    .cta-split-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #FAF8F5;
+      color: #1D1B18;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* MIDDLE HERO ROW */
+    .hero-mid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      gap: 24px;
+      align-items: center;
+      margin: 24px 0 28px 0;
+      padding: 0 6px;
+    }
+
+    .hero-copy {
+      max-width: 520px;
+    }
+
+    .hero-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 2.3px;
+      text-transform: uppercase;
+      color: #5D574E;
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(38px, 4.6vw, 60px);
+      font-weight: 600;
+      line-height: 0.96;
+      letter-spacing: -1.1px;
+      color: #191816;
+      margin-bottom: 12px;
+    }
+
+    .hero-title .accent {
+      color: #825B34;
+    }
+
+    .hero-sub {
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: #46423B;
+      max-width: 440px;
+      margin-bottom: 18px;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-dark-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      background: #23211E;
+      color: #FAF8F5;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 20px;
+      font: 600 12.5px inherit;
+      cursor: pointer;
+      box-shadow: 0 12px 24px rgba(24, 22, 19, 0.20);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .btn-dark-pill:hover {
+      background: #141311;
+      transform: translateY(-1px);
+    }
+
+    .btn-play-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(35, 33, 30, 0.14);
+      border-radius: 999px;
+      padding: 6px 14px 6px 7px;
+      font: 600 12px inherit;
+      color: #1D1B18;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+
+    .btn-play-link:hover {
+      background: rgba(255, 255, 255, 0.92);
+      transform: translateY(-1px);
+    }
+
+    .play-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(35, 33, 30, 0.25);
+      background: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-side-spec {
+      align-self: flex-start;
+      text-align: right;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      line-height: 1.95;
+      text-transform: uppercase;
+      color: #23211E;
+      text-shadow: 0 1px 12px rgba(244, 240, 233, 0.95);
+      padding-top: 8px;
+    }
+
+    /* BOTTOM 3-CARD BENTO OVERLAY */
+    .bento-dock {
+      display: grid;
+      grid-template-columns: 1.38fr 1.16fr 0.86fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .bento-card {
+      border-radius: 24px;
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .bento-card:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Featured Item Carousel Card */
+    .feat-card {
+      background: rgba(248, 245, 240, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 158px minmax(0, 1fr);
+      gap: 14px;
+      box-shadow: 0 16px 36px rgba(20, 18, 15, 0.12);
+    }
+
+    .feat-media {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      min-height: 148px;
+      background: #DCD6CA;
+    }
+
+    .feat-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .feat-badge-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(255, 255, 255, 0.90);
+      color: #1B1A18;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .feat-stock-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(27, 26, 24, 0.84);
+      color: #FAF8F4;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .feat-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 4px 2px 0;
+    }
+
+    .feat-head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .feat-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #191816;
+      line-height: 1.25;
+    }
+
+    .feat-counter {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #6B655D;
+      white-space: nowrap;
+    }
+
+    .feat-desc {
+      font-size: 11.5px;
+      color: #5C574F;
+      line-height: 1.42;
+      margin: 6px 0 8px 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .feat-link {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font: 700 11.5px inherit;
+      color: #1B1A18;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      width: fit-content;
+    }
+
+    .feat-link:hover { color: #825B34; }
+
+    .feat-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .dashes {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dash {
+      width: 10px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: rgba(27, 26, 24, 0.20);
+      transition: all 0.2s ease;
+    }
+
+    .dash.active {
+      width: 18px;
+      background: #1B1A18;
+    }
+
+    .arrow-pair {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .circle-nav-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(27, 26, 24, 0.08);
+      color: #1B1A18;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .circle-nav-btn:hover { background: rgba(27, 26, 24, 0.16); }
+
+    .circle-nav-btn.dark {
+      background: #1B1A18;
+      color: #FFFFFF;
+    }
+
+    .circle-nav-btn.dark:hover { background: #0E0D0C; }
+
+    /* Center 3-Metrics Pill Card */
+    .stats-card {
+      background: rgba(248, 245, 240, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      padding: 18px 18px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: center;
+      box-shadow: 0 16px 36px rgba(20, 18, 15, 0.10);
+    }
+
+    .stat-col {
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    .stat-col:not(:last-child) {
+      border-right: 1px solid rgba(27, 26, 24, 0.10);
+    }
+
+    .stat-icon {
+      color: #3E3A34;
+      margin-bottom: 8px;
+    }
+
+    .stat-val {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.6px;
+      color: #191816;
+      line-height: 1.05;
+    }
+
+    .stat-lbl {
+      font-size: 10.5px;
+      color: #5C574F;
+      margin-top: 4px;
+      line-height: 1.3;
+    }
+
+    /* Dark Story / Return Action Card */
+    .dark-card {
+      background: linear-gradient(155deg, rgba(32, 29, 26, 0.88) 0%, rgba(20, 18, 16, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #FAF8F4;
+      box-shadow: 0 18px 40px rgba(15, 13, 11, 0.24);
+      cursor: pointer;
+    }
+
+    .dark-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dark-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+    }
+
+    .dark-arrow-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #FAF8F5;
+      color: #191816;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s ease;
+    }
+
+    .dark-card:hover .dark-arrow-btn {
+      transform: translate(1px, -1px) scale(1.06);
+    }
+
+    .dark-title {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.2;
+      margin-top: 12px;
+      color: #FFFFFF;
+    }
+
+    .dark-sub {
+      font-size: 11px;
+      color: rgba(250, 248, 244, 0.72);
+      line-height: 1.4;
+      margin-top: 5px;
+    }
+
+    .dark-bar {
+      width: 58%;
+      height: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.35);
+      margin-top: 10px;
+    }
+
+    @media (max-width: 980px) {
+      .hero-mid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hero-side-spec { display: none; }
+      .bento-dock {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .stage { padding: 16px; border-radius: 22px; }
+      .hero-mid { gap: 14px; padding: 0; }
+      .nav-user-meta { display: none; }
+      .feat-card { grid-template-columns: 1fr; }
+      .stats-card { grid-template-columns: 1fr; gap: 12px; }
+      .stat-col:not(:last-child) {
+        border-right: none;
+        border-bottom: 1px solid rgba(27, 26, 24, 0.10);
+        padding-bottom: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script>
+    const SVG = {
+      search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+      arrowRight: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
+      arrowLeft: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>',
+      arrowUpRight: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
+      play: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5.2v13.6c0 .9 1 1.4 1.7.9l10.6-6.8c.7-.4.7-1.4 0-1.8L8.7 4.3c-.7-.5-1.7 0-1.7.9z"/></svg>',
+      logout: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>',
+      building: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 13v.01"/><path d="M9 17v.01"/></svg>',
+      box: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/><path d="M12 12 4 7.5"/></svg>',
+      pulse: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M12 3a14 14 0 0 1 0 18"/></svg>',
+    };
+
+    let data = {};
+    let featIdx = 0;
+
+    function sendMsg(type, extra) {
+      window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, extra || {}), "*");
+    }
+
+    function dispatch(action, target) {
+      sendMsg("streamlit:setComponentValue", {
+        value: { action: action, target: target || "", seq: Date.now() },
+        dataType: "json",
+      });
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+    }
+
+    function syncHeight() {
+      const h = Math.ceil(document.getElementById("root").getBoundingClientRect().height + 14);
+      if (h > 100) sendMsg("streamlit:setFrameHeight", { height: h });
+    }
+
+    function render() {
+      const root = document.getElementById("root");
+      const items = Array.isArray(data.featured_items) ? data.featured_items : [];
+      if (items.length && featIdx >= items.length) featIdx = 0;
+      const feat = items[featIdx] || {
+        kode: "",
+        nama: "Fasilitas Kampus",
+        kategori: "Kampus",
+        stok: 0,
+        maks_hari: 7,
+        keterangan: "Tersedia untuk mendukung kegiatan akademik dan riset.",
+        img_uri: data.hero_uri || "",
+      };
+
+      const pages = Array.isArray(data.pages) ? data.pages : ["Beranda", "Katalog", "Ajukan Pinjam", "Pengembalian"];
+      const navHtml = pages.map((p) => {
+        const cls = p === (data.active_page || "Beranda") ? "nav-btn active" : "nav-btn";
+        return `<button class="${cls}" data-action="nav" data-target="${esc(p)}">${esc(p)}</button>`;
+      }).join("");
+
+      const dashesHtml = (items.length ? items : [0]).map((_, i) =>
+        `<span class="dash ${i === featIdx ? "active" : ""}"></span>`
+      ).join("");
+
+      const stats = Array.isArray(data.stats) ? data.stats : [];
+      const iconList = [SVG.building, SVG.box, SVG.pulse];
+      const statsHtml = stats.map((st, idx) => `
+        <div class="stat-col" data-action="nav" data-target="${esc(st.target || "Katalog")}">
+          <div class="stat-icon">${iconList[idx % iconList.length]}</div>
+          <div class="stat-val">${esc(st.value)}</div>
+          <div class="stat-lbl">${esc(st.label)}</div>
+        </div>
+      `).join("");
+
+      const counterTxt = items.length ? `${String(featIdx + 1).padStart(2, "0")} / ${String(items.length).padStart(2, "0")}` : "00 / 00";
+
+      root.innerHTML = `
+        <div class="stage" style="background-image:url('${data.hero_uri || ""}');">
+          <header class="topbar">
+            <button class="brand" data-action="nav" data-target="Beranda">
+              <span class="brand-mark">RK</span>
+              <span class="brand-text">Ruang Kampus</span>
+            </button>
+
+            <nav class="nav-pill">${navHtml}</nav>
+
+            <div class="top-actions">
+              <button class="circle-glass-btn" data-action="nav" data-target="Katalog" title="Cari Fasilitas">${SVG.search}</button>
+              <div class="nav-user-pill" title="${esc(data.greeting_line || data.user_name || "User")}">
+                <span class="nav-user-avatar">${esc(data.user_initials || "RK")}</span>
+                <div class="nav-user-meta">
+                  <span class="nav-user-name">${esc(data.user_name || "User")}</span>
+                  <span class="nav-user-role">${esc(data.user_role || "User")}</span>
+                </div>
+              </div>
+              <button class="cta-split-btn" data-action="logout" title="Keluar dari akun">
+                <span>Keluar</span>
+                <span class="cta-split-badge">${SVG.logout}</span>
+              </button>
+            </div>
+          </header>
+
+          <section class="hero-mid">
+
+            <div class="hero-copy">
+              <div class="hero-kicker">PERPUSTAKAAN &nbsp;&mdash;&nbsp; LABORATORIUM &nbsp;&mdash;&nbsp; FASILITAS</div>
+              <h1 class="hero-title">Ruang Kampus<br><span class="accent">Terpadu</span></h1>
+              <p class="hero-sub">
+                Akses koleksi buku referensi, instrumen laboratorium, dan ruang kegiatan secara real-time dalam satu pengalaman modern.
+              </p>
+              <div class="hero-cta-row">
+                <button class="btn-dark-pill" data-action="nav" data-target="Katalog">
+                  <span>Jelajahi Katalog</span>
+                  ${SVG.arrowRight}
+                </button>
+                <button class="btn-play-link" data-action="guide">
+                  <span class="play-circle">${SVG.play}</span>
+                  <span>Lihat Panduan</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="hero-side-spec">
+              ${esc(data.campus_name || "STT TERPADU NURUL FIKRI")}<br>
+              STOK REAL-TIME<br>
+              KALENDER INTERAKTIF<br>
+              PORTAL AKADEMIK
+            </div>
+          </section>
+
+          <section class="bento-dock">
+            <div class="bento-card feat-card">
+              <div class="feat-media">
+                <img src="${feat.img_uri || data.hero_uri || ""}" alt="${esc(feat.nama)}">
+                <span class="feat-badge-top">FASILITAS UNGGULAN</span>
+                <span class="feat-stock-pill">${esc(feat.stok)} unit siap</span>
+              </div>
+              <div class="feat-body">
+                <div>
+                  <div class="feat-head-row">
+                    <div class="feat-title">${esc(feat.nama)}</div>
+                    <span class="feat-counter">${counterTxt}</span>
+                  </div>
+                  <div class="feat-desc">${esc(feat.keterangan || "Siap digunakan untuk kegiatan akademik kampus.")}</div>
+                  <button class="feat-link" data-action="borrow" data-target="${esc(feat.kode)}">
+                    <span>Pinjam Item Ini</span>
+                    ${SVG.arrowRight}
+                  </button>
+                </div>
+                <div class="feat-foot">
+                  <div class="dashes">${dashesHtml}</div>
+                  <div class="arrow-pair">
+                    <button class="circle-nav-btn" id="feat-prev" aria-label="Sebelumnya">${SVG.arrowLeft}</button>
+                    <button class="circle-nav-btn dark" id="feat-next" aria-label="Berikutnya">${SVG.arrowRight}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bento-card stats-card">
+              ${statsHtml}
+            </div>
+
+            <div class="bento-card dark-card" data-action="nav" data-target="Pengembalian">
+              <div class="dark-card-top">
+                <img class="dark-thumb" src="${data.hero_uri || ""}" alt="Kampus">
+                <span class="dark-arrow-btn">${SVG.arrowUpRight}</span>
+              </div>
+              <div>
+                <div class="dark-title">Pantau &amp; Kembalikan<br>Tanpa Antre</div>
+                <div class="dark-sub">Cek tenggat aktif serta selesaikan pengembalian dalam hitungan detik.</div>
+                <div class="dark-bar"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+
+      root.querySelectorAll("[data-action]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          dispatch(el.dataset.action, el.dataset.target);
+        });
+      });
+
+      const prev = document.getElementById("feat-prev");
+      const next = document.getElementById("feat-next");
+      if (prev && items.length) {
+        prev.addEventListener("click", (e) => {
+          e.stopPropagation();
+          featIdx = (featIdx - 1 + items.length) % items.length;
+          render();
+        });
+      }
+      if (next && items.length) {
+        next.addEventListener("click", (e) => {
+          e.stopPropagation();
+          featIdx = (featIdx + 1) % items.length;
+          render();
+        });
+      }
+
+      syncHeight();
+    }
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "streamlit:render") return;
+      const incoming = event.data.args && event.data.args.data ? event.data.args.data : {};
+      data = incoming;
+      render();
+    });
+
+    new ResizeObserver(syncHeight).observe(document.body);
+    sendMsg("streamlit:componentReady", { apiVersion: 1 });
+  </script>
+</body>
+</html>

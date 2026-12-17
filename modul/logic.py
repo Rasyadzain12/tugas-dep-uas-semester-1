@@ -1,17 +1,15 @@
-from __future__ import annotations
-
 import hashlib
 import json
 import os
-import secrets
 import time
+import uuid
 from datetime import date, timedelta
 from pathlib import Path
 import pandas as pd
 
-# ═════════════════════════════════════════════════════════════════════════════
-# 1. KONSTANTA & MODEL OOP
-# ═════════════════════════════════════════════════════════════════════════════
+# =============================================================================
+# 1. KONSTANTA & CLASS OOP (MODEL DATA)
+# =============================================================================
 INVENTORY_COLUMNS = [
     "kode", "nama", "kategori", "stok", "lokasi",
     "keterangan", "kondisi", "maks_hari", "gambar",
@@ -28,9 +26,11 @@ LOAN_FEE_PER_DAY = 2000
 PAYMENT_METHODS = ["QRIS Kampus", "Transfer Bank", "Tunai di Loket"]
 DEFAULT_CATEGORIES = ["Buku", "Alat Lab", "Fasilitas Kampus"]
 DEFAULT_CONDITIONS = ["Tersedia", "Terbatas", "Maintenance"]
+SESSION_TTL_SECONDS = 7 * 24 * 3600
 
 
-def _hash_password(raw: str) -> str:
+def _hash_password(raw):
+    """Ubah kata sandi teks menjadi hash SHA-256."""
     return hashlib.sha256(str(raw).encode("utf-8")).hexdigest()
 
 
@@ -46,20 +46,9 @@ DEFAULT_SETTINGS = {
 
 
 class ItemInventaris:
-    """Entitas dasar barang atau fasilitas inventaris kampus."""
+    """Class induk untuk semua barang dan fasilitas kampus."""
 
-    def __init__(
-        self,
-        kode: str,
-        nama: str,
-        kategori: str,
-        stok: int,
-        lokasi: str = "",
-        keterangan: str = "",
-        kondisi: str = "Tersedia",
-        maks_hari: int = 14,
-        gambar: str = "",
-    ):
+    def __init__(self, kode, nama, kategori, stok, lokasi="", keterangan="", kondisi="Tersedia", maks_hari=14, gambar=""):
         self.kode = kode
         self.nama = nama
         self.kategori = kategori
@@ -70,7 +59,7 @@ class ItemInventaris:
         self.maks_hari = max(1, int(maks_hari))
         self.gambar = gambar
 
-    def to_record(self) -> list:
+    def to_record(self):
         return [
             self.kode, self.nama, self.kategori, self.stok, self.lokasi,
             self.keterangan, self.kondisi, self.maks_hari, self.gambar,
@@ -93,23 +82,9 @@ class FasilitasKampus(ItemInventaris):
 
 
 class Peminjaman:
-    """Entitas transaksi peminjaman inventaris kampus."""
+    """Class untuk mencatat satu transaksi peminjaman."""
 
-    def __init__(
-        self,
-        tid,
-        nama,
-        nim,
-        kode,
-        nama_item,
-        jumlah,
-        mulai,
-        selesai,
-        keperluan="",
-        biaya_pinjam=0,
-        metode_bayar="QRIS Kampus",
-        status_bayar="Lunas",
-    ):
+    def __init__(self, tid, nama, nim, kode, nama_item, jumlah, mulai, selesai, keperluan="", biaya_pinjam=0, metode_bayar="QRIS Kampus", status_bayar="Lunas"):
         self.id_transaksi = tid
         self.nama = nama
         self.nim = nim
@@ -125,7 +100,7 @@ class Peminjaman:
         self.metode_bayar = metode_bayar
         self.status_bayar = status_bayar
 
-    def to_record(self) -> list:
+    def to_record(self):
         return [
             self.id_transaksi, self.nama, self.nim, self.kode_barang,
             self.nama_item, self.jumlah, self.tanggal_pinjam,
@@ -134,22 +109,28 @@ class Peminjaman:
         ]
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# 2. PENGATURAN & AUTENTIKASI ADMIN
-# ═════════════════════════════════════════════════════════════════════════════
-def _normalize_settings(raw: dict) -> dict:
+# =============================================================================
+# 2. PENGATURAN KAMPUS & AUTENTIKASI (USER, ADMIN, SESI)
+# =============================================================================
+def _normalize_settings(raw):
     clean = dict(DEFAULT_SETTINGS)
     clean.update(raw)
-    cats = list(dict.fromkeys(str(c).strip() for c in clean.get("categories", []) if str(c).strip()))
-    clean["categories"] = cats or list(DEFAULT_CATEGORIES)
+
+    daftar_kat = []
+    for item in clean.get("categories", []):
+        teks = str(item).strip()
+        if teks and teks not in daftar_kat:
+            daftar_kat.append(teks)
+
+    clean["categories"] = daftar_kat if daftar_kat else list(DEFAULT_CATEGORIES)
     clean["fine_per_day"] = max(0, int(clean.get("fine_per_day", FINE_PER_DAY)))
     clean["loan_fee_per_day"] = max(0, int(clean.get("loan_fee_per_day", LOAN_FEE_PER_DAY)))
     clean["default_max_days"] = max(1, int(clean.get("default_max_days", 14)))
     return clean
 
 
-def load_settings(folder: str | Path) -> dict:
-    """Muat pengaturan dinamis kampus dari settings.json."""
+def load_settings(folder):
+    """Baca pengaturan dari settings.json."""
     path = Path(folder) / "settings.json"
     stored = {}
     if path.exists():
@@ -157,27 +138,32 @@ def load_settings(folder: str | Path) -> dict:
             data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 stored = data
-        except (OSError, json.JSONDecodeError):
-            pass
+        except Exception:
+            stored = {}
     return _normalize_settings(stored)
 
 
-def save_settings(folder: str | Path, settings: dict) -> None:
+def save_settings(folder, settings):
     clean = _normalize_settings(settings)
-    (Path(folder) / "settings.json").write_text(
-        json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    path = Path(folder) / "settings.json"
+    path.write_text(json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def verify_admin_password(folder: str | Path, password: str) -> bool:
+def verify_admin_password(folder, password):
     env_pw = os.getenv("CAMPUSHUB_ADMIN_PASSWORD")
+    if not env_pw:
+        try:
+            import streamlit as st
+            env_pw = st.secrets.get("CAMPUSHUB_ADMIN_PASSWORD")
+        except Exception:
+            env_pw = None
     if env_pw:
-        return password == env_pw
+        return password == str(env_pw)
     stored_hash = load_settings(folder).get("admin_password_hash", _hash_password("admin123"))
     return _hash_password(password) == stored_hash
 
 
-def set_admin_password(folder: str | Path, new_password: str) -> None:
+def set_admin_password(folder, new_password):
     pw = str(new_password).strip()
     if len(pw) < 4:
         raise ValueError("Kata sandi minimal 4 karakter.")
@@ -186,16 +172,16 @@ def set_admin_password(folder: str | Path, new_password: str) -> None:
     save_settings(folder, settings)
 
 
-def _default_user_rows() -> list[list]:
-    today_iso = date.today().isoformat()
-    demo_hash = _hash_password("user123")
+def _default_user_rows():
+    hari_ini = date.today().isoformat()
+    sandi_demo = _hash_password("user123")
     return [
-        ["nadia", "Nadia Putri", "0110223011", "Teknik Informatika", demo_hash, today_iso],
-        ["dimas", "Dimas Wijaya", "0110223092", "Sistem Informasi", demo_hash, today_iso],
+        ["nadia", "Nadia Putri", "0110223011", "Teknik Informatika", sandi_demo, hari_ini],
+        ["dimas", "Dimas Wijaya", "0110223092", "Sistem Informasi", sandi_demo, hari_ini],
     ]
 
 
-def load_users(folder: str | Path) -> pd.DataFrame:
+def load_users(folder):
     path = Path(folder) / "users.csv"
     if not path.exists():
         pd.DataFrame(_default_user_rows(), columns=USER_COLUMNS).to_csv(path, index=False)
@@ -207,7 +193,7 @@ def load_users(folder: str | Path) -> pd.DataFrame:
     return df[USER_COLUMNS]
 
 
-def save_users(folder: str | Path, df: pd.DataFrame) -> None:
+def save_users(folder, df):
     out = df.copy()
     for col in USER_COLUMNS:
         if col not in out.columns:
@@ -215,22 +201,20 @@ def save_users(folder: str | Path, df: pd.DataFrame) -> None:
     out[USER_COLUMNS].to_csv(Path(folder) / "users.csv", index=False)
 
 
-def register_user(
-    folder: str | Path,
-    username: str,
-    nama: str,
-    nim: str,
-    password: str,
-    prodi: str = "",
-) -> dict:
-    """Daftarkan akun peminjam baru dan kembalikan profil user."""
+def register_user(folder, username, nama, nim, password, prodi=""):
+    """Daftarkan akun user baru ke users.csv."""
     uname = str(username).strip().lower()
     nama_clean = str(nama).strip()
     nim_clean = str(nim).strip()
     pw = str(password)
     prodi_clean = str(prodi).strip() or "Mahasiswa"
 
-    if len(uname) < 3 or not all(ch.isalnum() or ch in "._-" for ch in uname):
+    karakter_valid = True
+    for ch in uname:
+        if not (ch.isalnum() or ch in "._-"):
+            karakter_valid = False
+            break
+    if len(uname) < 3 or not karakter_valid:
         raise ValueError("Username minimal 3 karakter (huruf, angka, titik, atau garis bawah).")
     if uname in ("admin", "administrator", "root"):
         raise ValueError("Username tersebut khusus untuk sistem.")
@@ -247,38 +231,31 @@ def register_user(
     if nim_clean in users["nim"].tolist():
         raise ValueError("NIM / nomor identitas sudah terdaftar. Silakan langsung masuk.")
 
-    record = [uname, nama_clean, nim_clean, prodi_clean, _hash_password(pw), date.today().isoformat()]
-    users.loc[len(users)] = record
+    users.loc[len(users)] = [uname, nama_clean, nim_clean, prodi_clean, _hash_password(pw), date.today().isoformat()]
     save_users(folder, users)
     return {"username": uname, "nama": nama_clean, "nim": nim_clean, "prodi": prodi_clean}
 
 
-def verify_user_login(folder: str | Path, identifier: str, password: str) -> dict | None:
-    """Verifikasi login user menggunakan username atau NIM."""
+def verify_user_login(folder, identifier, password):
+    """Cocokkan login user menggunakan username atau NIM."""
     ident = str(identifier).strip().lower()
     if not ident or not password:
         return None
     users = load_users(folder)
     pw_hash = _hash_password(password)
-    matched = users[
-        ((users["username"].str.lower() == ident) | (users["nim"].str.lower() == ident))
-        & (users["password_hash"] == pw_hash)
-    ]
-    if matched.empty:
-        return None
-    row = matched.iloc[0]
-    return {
-        "username": str(row["username"]),
-        "nama": str(row["nama"]),
-        "nim": str(row["nim"]),
-        "prodi": str(row["prodi"]) or "Mahasiswa",
-    }
+    for _, row in users.iterrows():
+        cocok_id = str(row["username"]).lower() == ident or str(row["nim"]).lower() == ident
+        if cocok_id and str(row["password_hash"]) == pw_hash:
+            return {
+                "username": str(row["username"]),
+                "nama": str(row["nama"]),
+                "nim": str(row["nim"]),
+                "prodi": str(row["prodi"]) or "Mahasiswa",
+            }
+    return None
 
 
-SESSION_TTL_SECONDS = 7 * 24 * 3600
-
-
-def _load_sessions_map(folder: str | Path) -> dict:
+def _load_sessions_map(folder):
     path = Path(folder) / "sessions.json"
     if not path.exists():
         return {}
@@ -286,27 +263,25 @@ def _load_sessions_map(folder: str | Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return {}
-    except (OSError, json.JSONDecodeError):
+    except Exception:
         return {}
-    now = time.time()
-    return {k: v for k, v in data.items() if isinstance(v, dict) and now - float(v.get("ts", 0)) < SESSION_TTL_SECONDS}
+
+    sekarang = time.time()
+    aktif = {}
+    for token, isi in data.items():
+        if isinstance(isi, dict) and (sekarang - float(isi.get("ts", 0))) < SESSION_TTL_SECONDS:
+            aktif[token] = isi
+    return aktif
 
 
-def _save_sessions_map(folder: str | Path, sessions: dict) -> None:
-    (Path(folder) / "sessions.json").write_text(
-        json.dumps(sessions, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+def _save_sessions_map(folder, sessions):
+    path = Path(folder) / "sessions.json"
+    path.write_text(json.dumps(sessions, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def create_auth_session(
-    folder: str | Path,
-    role: str,
-    user: dict | None = None,
-    page: str = "Beranda",
-) -> str:
-    """Buat token sesi persisten agar status login bertahan saat halaman di-refresh."""
+def create_auth_session(folder, role, user=None, page="Beranda"):
     sessions = _load_sessions_map(folder)
-    token = secrets.token_urlsafe(20)
+    token = uuid.uuid4().hex
     sessions[token] = {
         "role": role,
         "user": user,
@@ -318,23 +293,14 @@ def create_auth_session(
     return token
 
 
-def get_auth_session(folder: str | Path, token: str | None) -> dict | None:
+def get_auth_session(folder, token):
     if not token:
         return None
     sessions = _load_sessions_map(folder)
-    entry = sessions.get(str(token))
-    if not entry:
-        return None
-    return entry
+    return sessions.get(str(token))
 
 
-def update_auth_session_state(
-    folder: str | Path,
-    token: str | None,
-    *,
-    page: str | None = None,
-    selected_kode: str | None = None,
-) -> None:
+def update_auth_session_state(folder, token, page=None, selected_kode=None):
     if not token:
         return
     sessions = _load_sessions_map(folder)
@@ -353,19 +319,19 @@ def update_auth_session_state(
         _save_sessions_map(folder, sessions)
 
 
-def delete_auth_session(folder: str | Path, token: str | None) -> None:
+def delete_auth_session(folder, token):
     if not token:
         return
     sessions = _load_sessions_map(folder)
     if str(token) in sessions:
-        sessions.pop(str(token), None)
+        del sessions[str(token)]
         _save_sessions_map(folder, sessions)
 
 
-# ═════════════════════════════════════════════════════════════════════════════
+# =============================================================================
 # 3. PENYIMPANAN CSV & DATA DEMO
-# ═════════════════════════════════════════════════════════════════════════════
-def _default_inventory_rows() -> list[list]:
+# =============================================================================
+def _default_inventory_rows():
     return [
         ["BK-001", "Algoritma dan Pemrograman", "Buku", 12, "Perpustakaan Lt. 2", "Referensi dasar pemrograman Python & logika terstruktur", "Tersedia", 14, "library"],
         ["BK-002", "Struktur Data dengan Python", "Buku", 7, "Perpustakaan Lt. 2", "Buku teks algoritma, graph, dan struktur data lanjutan", "Tersedia", 14, "library"],
@@ -378,19 +344,22 @@ def _default_inventory_rows() -> list[list]:
     ]
 
 
-def _default_transaction_rows(today: date | None = None) -> list[list]:
+def _default_transaction_rows(today=None):
     ref = today or date.today()
-    iso = lambda delta: (ref + timedelta(days=delta)).isoformat()
+
+    def tgl(selisih):
+        return (ref + timedelta(days=selisih)).isoformat()
+
     return [
-        ["TRX-0001", "Nadia Putri", "0110223011", "BK-001", "Algoritma dan Pemrograman", 1, iso(-12), iso(-5), iso(-6), "Dikembalikan", 0, "Belajar UTS", 14000, "QRIS Kampus", "Lunas"],
-        ["TRX-0002", "Raka Pratama", "0110223045", "FAS-001", "Ruang Diskusi A", 1, iso(-9), iso(-7), iso(-6), "Dikembalikan", 2000, "Rapat kelompok DDP", 4000, "Tunai di Loket", "Lunas"],
-        ["TRX-0003", "Salsa Aulia", "0110223078", "LAB-002", "Multimeter Digital", 2, iso(-6), iso(-3), iso(-3), "Dikembalikan", 0, "Praktikum rangkaian", 12000, "Transfer Bank", "Lunas"],
-        ["TRX-0004", "Dimas Wijaya", "0110223092", "BK-002", "Struktur Data dengan Python", 1, iso(-8), iso(-2), "", "Dipinjam", 0, "Referensi tugas akhir", 12000, "QRIS Kampus", "Lunas"],
-        ["TRX-0005", "Farah Nabila", "0110223104", "LAB-001", "Arduino Uno", 2, iso(-1), iso(4), "", "Dipinjam", 0, "Proyek IoT kampus", 20000, "Transfer Bank", "Lunas"],
+        ["TRX-0001", "Nadia Putri", "0110223011", "BK-001", "Algoritma dan Pemrograman", 1, tgl(-12), tgl(-5), tgl(-6), "Dikembalikan", 0, "Belajar UTS", 14000, "QRIS Kampus", "Lunas"],
+        ["TRX-0002", "Raka Pratama", "0110223045", "FAS-001", "Ruang Diskusi A", 1, tgl(-9), tgl(-7), tgl(-6), "Dikembalikan", 2000, "Rapat kelompok DDP", 4000, "Tunai di Loket", "Lunas"],
+        ["TRX-0003", "Salsa Aulia", "0110223078", "LAB-002", "Multimeter Digital", 2, tgl(-6), tgl(-3), tgl(-3), "Dikembalikan", 0, "Praktikum rangkaian", 12000, "Transfer Bank", "Lunas"],
+        ["TRX-0004", "Dimas Wijaya", "0110223092", "BK-002", "Struktur Data dengan Python", 1, tgl(-8), tgl(-2), "", "Dipinjam", 0, "Referensi tugas akhir", 12000, "QRIS Kampus", "Lunas"],
+        ["TRX-0005", "Farah Nabila", "0110223104", "LAB-001", "Arduino Uno", 2, tgl(-1), tgl(4), "", "Dipinjam", 0, "Proyek IoT kampus", 20000, "Transfer Bank", "Lunas"],
     ]
 
 
-def seed_data(folder: str | Path) -> None:
+def seed_data(folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     if not (folder / "settings.json").exists():
@@ -403,7 +372,7 @@ def seed_data(folder: str | Path) -> None:
         pd.DataFrame(_default_user_rows(), columns=USER_COLUMNS).to_csv(folder / "users.csv", index=False)
 
 
-def reset_demo_data(folder: str | Path, *, clear_transactions: bool = False) -> None:
+def reset_demo_data(folder, clear_transactions=False):
     """Pulihkan data contoh inventaris dan transaksi."""
     folder = Path(folder)
     inv_df = pd.DataFrame(_default_inventory_rows(), columns=INVENTORY_COLUMNS)
@@ -417,11 +386,11 @@ def reset_demo_data(folder: str | Path, *, clear_transactions: bool = False) -> 
     save_transactions(folder, trx_df)
 
 
-def load_inventory(folder: str | Path) -> pd.DataFrame:
+def load_inventory(folder):
     path = Path(folder) / "inventaris.csv"
     if not path.exists():
         seed_data(folder)
-    df = pd.read_csv(path, dtype={"kode": str, "nama": str, "kategori": str, "lokasi": str, "keterangan": str})
+    df = pd.read_csv(path, dtype=str)
     defaults = {
         "kode": "", "nama": "", "kategori": "Fasilitas Kampus", "stok": 0,
         "lokasi": "", "keterangan": "", "kondisi": "Tersedia", "maks_hari": 14, "gambar": "",
@@ -437,7 +406,7 @@ def load_inventory(folder: str | Path) -> pd.DataFrame:
     return df[INVENTORY_COLUMNS]
 
 
-def save_inventory(folder: str | Path, df: pd.DataFrame) -> None:
+def save_inventory(folder, df):
     out = df.copy()
     for col in INVENTORY_COLUMNS:
         if col not in out.columns:
@@ -445,7 +414,7 @@ def save_inventory(folder: str | Path, df: pd.DataFrame) -> None:
     out[INVENTORY_COLUMNS].to_csv(Path(folder) / "inventaris.csv", index=False)
 
 
-def load_transactions(folder: str | Path) -> pd.DataFrame:
+def load_transactions(folder):
     path = Path(folder) / "transaksi.csv"
     if not path.exists():
         seed_data(folder)
@@ -453,7 +422,12 @@ def load_transactions(folder: str | Path) -> pd.DataFrame:
     for col in TRANSACTION_COLUMNS:
         if col not in df.columns:
             df[col] = ""
-    for col in ["id_transaksi", "nama", "nim", "kode_barang", "nama_item", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "keperluan", "metode_bayar", "status_bayar"]:
+    text_cols = [
+        "id_transaksi", "nama", "nim", "kode_barang", "nama_item",
+        "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status",
+        "keperluan", "metode_bayar", "status_bayar",
+    ]
+    for col in text_cols:
         df[col] = df[col].fillna("").astype(str)
     df.loc[df["metode_bayar"] == "", "metode_bayar"] = "Tunai di Loket"
     df.loc[df["status_bayar"] == "", "status_bayar"] = "Lunas"
@@ -463,7 +437,7 @@ def load_transactions(folder: str | Path) -> pd.DataFrame:
     return df[TRANSACTION_COLUMNS]
 
 
-def save_transactions(folder: str | Path, df: pd.DataFrame) -> None:
+def save_transactions(folder, df):
     out = df.copy()
     for col in TRANSACTION_COLUMNS:
         if col not in out.columns:
@@ -471,18 +445,19 @@ def save_transactions(folder: str | Path, df: pd.DataFrame) -> None:
     out[TRANSACTION_COLUMNS].to_csv(Path(folder) / "transaksi.csv", index=False)
 
 
-# ═════════════════════════════════════════════════════════════════════════════
+# =============================================================================
 # 4. MANAJEMEN KATEGORI & INVENTARIS
-# ═════════════════════════════════════════════════════════════════════════════
-def _ensure_category(folder: str | Path, category: str) -> None:
+# =============================================================================
+def _ensure_category(folder, category):
     settings = load_settings(folder)
     if category not in settings["categories"]:
         settings["categories"].append(category)
         save_settings(folder, settings)
 
 
-def _validate_item_fields(nama: str, kategori: str, stok: int) -> tuple[str, str]:
-    nama_clean, kat_clean = str(nama).strip(), str(kategori).strip()
+def _validate_item_fields(nama, kategori, stok):
+    nama_clean = str(nama).strip()
+    kat_clean = str(kategori).strip()
     if not nama_clean:
         raise ValueError("Nama barang wajib diisi.")
     if not kat_clean:
@@ -492,18 +467,17 @@ def _validate_item_fields(nama: str, kategori: str, stok: int) -> tuple[str, str
     return nama_clean, kat_clean
 
 
-def get_categories(folder: str | Path) -> list[str]:
+def get_categories(folder):
     cats = list(load_settings(folder).get("categories", DEFAULT_CATEGORIES))
     inv = load_inventory(folder)
-    if len(inv):
-        for c in inv["kategori"].dropna().astype(str):
-            c_clean = c.strip()
-            if c_clean and c_clean not in cats:
-                cats.append(c_clean)
+    for c in inv["kategori"].dropna().astype(str):
+        c_clean = c.strip()
+        if c_clean and c_clean not in cats:
+            cats.append(c_clean)
     return cats
 
 
-def add_category(folder: str | Path, name: str) -> None:
+def add_category(folder, name):
     clean = str(name).strip()
     if not clean:
         raise ValueError("Nama kategori tidak boleh kosong.")
@@ -514,8 +488,9 @@ def add_category(folder: str | Path, name: str) -> None:
     save_settings(folder, settings)
 
 
-def rename_category(folder: str | Path, old_name: str, new_name: str) -> None:
-    old_clean, new_clean = str(old_name).strip(), str(new_name).strip()
+def rename_category(folder, old_name, new_name):
+    old_clean = str(old_name).strip()
+    new_clean = str(new_name).strip()
     if not new_clean:
         raise ValueError("Nama kategori baru wajib diisi.")
     settings = load_settings(folder)
@@ -523,7 +498,11 @@ def rename_category(folder: str | Path, old_name: str, new_name: str) -> None:
         raise ValueError("Kategori asal tidak ditemukan.")
     if new_clean != old_clean and new_clean in settings["categories"]:
         raise ValueError("Nama kategori baru sudah digunakan.")
-    settings["categories"] = [new_clean if c == old_clean else c for c in settings["categories"]]
+
+    daftar_baru = []
+    for c in settings["categories"]:
+        daftar_baru.append(new_clean if c == old_clean else c)
+    settings["categories"] = daftar_baru
     save_settings(folder, settings)
 
     inv = load_inventory(folder)
@@ -532,7 +511,7 @@ def rename_category(folder: str | Path, old_name: str, new_name: str) -> None:
         save_inventory(folder, inv)
 
 
-def delete_category(folder: str | Path, name: str) -> None:
+def delete_category(folder, name):
     clean = str(name).strip()
     inv = load_inventory(folder)
     if len(inv) and (inv["kategori"] == clean).any():
@@ -544,18 +523,7 @@ def delete_category(folder: str | Path, name: str) -> None:
     save_settings(folder, settings)
 
 
-def add_item(
-    folder: str | Path,
-    kode: str,
-    nama: str,
-    kategori: str,
-    stok: int,
-    lokasi: str = "",
-    keterangan: str = "",
-    kondisi: str = "Tersedia",
-    maks_hari: int = 14,
-    gambar: str = "",
-) -> None:
+def add_item(folder, kode, nama, kategori, stok, lokasi="", keterangan="", kondisi="Tersedia", maks_hari=14, gambar=""):
     kode_clean = str(kode).strip().upper()
     if not kode_clean:
         raise ValueError("Kode dan nama barang wajib diisi.")
@@ -566,9 +534,12 @@ def add_item(
         raise ValueError("Kode barang sudah digunakan.")
 
     _ensure_category(folder, kat_clean)
-    cls_map = {"Buku": Buku, "Alat Lab": AlatLab, "Fasilitas Kampus": FasilitasKampus}
-    if kat_clean in cls_map:
-        item = cls_map[kat_clean](kode_clean, nama_clean, int(stok), lokasi.strip(), keterangan.strip(), kondisi, int(maks_hari), gambar.strip())
+    if kat_clean == "Buku":
+        item = Buku(kode_clean, nama_clean, int(stok), lokasi.strip(), keterangan.strip(), kondisi, int(maks_hari), gambar.strip())
+    elif kat_clean == "Alat Lab":
+        item = AlatLab(kode_clean, nama_clean, int(stok), lokasi.strip(), keterangan.strip(), kondisi, int(maks_hari), gambar.strip())
+    elif kat_clean == "Fasilitas Kampus":
+        item = FasilitasKampus(kode_clean, nama_clean, int(stok), lokasi.strip(), keterangan.strip(), kondisi, int(maks_hari), gambar.strip())
     else:
         item = ItemInventaris(kode_clean, nama_clean, kat_clean, int(stok), lokasi.strip(), keterangan.strip(), kondisi, int(maks_hari), gambar.strip())
 
@@ -576,19 +547,7 @@ def add_item(
     save_inventory(folder, inv)
 
 
-def update_item(
-    folder: str | Path,
-    kode: str,
-    nama: str,
-    kategori: str,
-    stok: int,
-    lokasi: str,
-    keterangan: str,
-    new_kode: str | None = None,
-    kondisi: str | None = None,
-    maks_hari: int | None = None,
-    gambar: str | None = None,
-) -> None:
+def update_item(folder, kode, nama, kategori, stok, lokasi, keterangan, new_kode=None, kondisi=None, maks_hari=None, gambar=None):
     inv = load_inventory(folder)
     matches = inv.index[inv["kode"] == kode]
     if not len(matches):
@@ -619,7 +578,7 @@ def update_item(
             save_transactions(folder, trx)
 
 
-def delete_item(folder: str | Path, kode: str) -> None:
+def delete_item(folder, kode):
     trx = load_transactions(folder)
     if len(trx) and ((trx["kode_barang"] == kode) & (trx["status"] == "Dipinjam")).any():
         raise ValueError("Item masih memiliki transaksi aktif dan tidak dapat dihapus.")
@@ -627,24 +586,24 @@ def delete_item(folder: str | Path, kode: str) -> None:
     save_inventory(folder, inv[inv["kode"] != kode])
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# 5. TRANSAKSI PEMINJAMAN, PENGEMBALIAN & DENDA
-# ═════════════════════════════════════════════════════════════════════════════
-def _safe_date(raw: str) -> date | None:
+# =============================================================================
+# 5. TRANSAKSI PEMINJAMAN, PEMBAYARAN, PENGEMBALIAN & DENDA
+# =============================================================================
+def _safe_date(raw):
     try:
         return date.fromisoformat(str(raw)[:10])
     except ValueError:
         return None
 
 
-def _find_tx_index(trx: pd.DataFrame, tid: str) -> int:
+def _find_tx_index(trx, tid):
     match = trx.index[trx["id_transaksi"].astype(str) == str(tid)]
     if not len(match):
         raise ValueError("ID transaksi tidak ditemukan.")
     return int(match[0])
 
 
-def _adjust_stock(inv: pd.DataFrame, kode: str, delta: int) -> bool:
+def _adjust_stock(inv, kode, delta):
     item_idx = inv.index[inv["kode"] == kode]
     if not len(item_idx):
         return False
@@ -652,32 +611,22 @@ def _adjust_stock(inv: pd.DataFrame, kode: str, delta: int) -> bool:
     return True
 
 
-def calculate_loan_fee(folder: str | Path, jumlah: int, durasi_hari: int) -> int:
-    """Hitung biaya layanan peminjaman sederhana (unit × hari × tarif harian)."""
+def calculate_loan_fee(folder, jumlah, durasi_hari):
+    """Hitung biaya layanan sederhana: jumlah unit x durasi hari x tarif harian."""
     fee_rate = int(load_settings(folder).get("loan_fee_per_day", LOAN_FEE_PER_DAY))
     return max(1, int(jumlah)) * max(1, int(durasi_hari)) * fee_rate
 
 
-def create_loan(
-    folder: str | Path,
-    nama: str,
-    nim: str,
-    kode: str,
-    jumlah: int,
-    lama: int,
-    tgl_mulai: date,
-    tgl_selesai: date | None = None,
-    keperluan: str = "",
-    metode_bayar: str = "QRIS Kampus",
-    biaya_pinjam: int | None = None,
-) -> str:
-    nama_clean, nim_clean = str(nama).strip(), str(nim).strip()
+def create_loan(folder, nama, nim, kode, jumlah, lama, tgl_mulai, tgl_selesai=None, keperluan="", metode_bayar="QRIS Kampus", biaya_pinjam=None):
+    nama_clean = str(nama).strip()
+    nim_clean = str(nim).strip()
     if not nama_clean or not nim_clean:
         raise ValueError("Nama dan NIM/nomor identitas wajib diisi.")
     if len(nim_clean) < 5:
         raise ValueError("NIM/nomor identitas minimal 5 karakter.")
 
-    tgl_selesai = tgl_selesai or (tgl_mulai + timedelta(days=int(lama)))
+    if tgl_selesai is None:
+        tgl_selesai = tgl_mulai + timedelta(days=int(lama))
     if tgl_selesai < tgl_mulai:
         raise ValueError("Tanggal selesai tidak boleh sebelum tanggal mulai.")
 
@@ -726,14 +675,14 @@ def create_loan(
     return tid
 
 
-def mark_loan_paid(folder: str | Path, tid: str) -> None:
+def mark_loan_paid(folder, tid):
     trx = load_transactions(folder)
     idx = _find_tx_index(trx, tid)
     trx.loc[idx, "status_bayar"] = "Lunas"
     save_transactions(folder, trx)
 
 
-def return_loan(folder: str | Path, tid: str, actual: date) -> tuple[int, int]:
+def return_loan(folder, tid, actual):
     trx = load_transactions(folder)
     inv = load_inventory(folder)
     fine_rate = int(load_settings(folder).get("fine_per_day", FINE_PER_DAY))
@@ -753,7 +702,7 @@ def return_loan(folder: str | Path, tid: str, actual: date) -> tuple[int, int]:
     return late, fee
 
 
-def extend_loan(folder: str | Path, tid: str, new_due: date) -> None:
+def extend_loan(folder, tid, new_due):
     trx = load_transactions(folder)
     idx = _find_tx_index(trx, tid)
     if trx.loc[idx, "status"] != "Dipinjam":
@@ -765,7 +714,7 @@ def extend_loan(folder: str | Path, tid: str, new_due: date) -> None:
     save_transactions(folder, trx)
 
 
-def cancel_transaction(folder: str | Path, tid: str) -> None:
+def cancel_transaction(folder, tid):
     trx = load_transactions(folder)
     inv = load_inventory(folder)
     idx = _find_tx_index(trx, tid)
@@ -775,16 +724,17 @@ def cancel_transaction(folder: str | Path, tid: str) -> None:
     save_transactions(folder, trx[trx["id_transaksi"].astype(str) != str(tid)])
 
 
-def get_item_booked_dates(folder: str | Path, kode: str) -> tuple[dict[str, int], list[dict]]:
-    """Kembalikan peta {YYYY-MM-DD: jumlah_unit} dan daftar jadwal aktif untuk kalender."""
+def get_item_booked_dates(folder, kode):
+    """Kembalikan jadwal tanggal yang sedang dipinjam untuk kalender."""
     trx = load_transactions(folder)
     if not len(trx):
         return {}, []
 
-    booked_map: dict[str, int] = {}
-    bookings: list[dict] = []
+    booked_map = {}
+    bookings = []
     for _, row in trx[(trx["kode_barang"] == kode) & (trx["status"] == "Dipinjam")].iterrows():
-        start, end = _safe_date(row["tanggal_pinjam"]), _safe_date(row["jatuh_tempo"])
+        start = _safe_date(row["tanggal_pinjam"])
+        end = _safe_date(row["jatuh_tempo"])
         if not start or not end:
             continue
         qty = int(row["jumlah"])
@@ -800,8 +750,8 @@ def get_item_booked_dates(folder: str | Path, kode: str) -> tuple[dict[str, int]
     return booked_map, bookings
 
 
-def enrich_transactions_status(trx: pd.DataFrame, fine_per_day: int, ref_date: date | None = None) -> pd.DataFrame:
-    """Tambahkan kolom hari_terlambat dan estimasi_denda untuk tampilan tabel aktif & laporan."""
+def enrich_transactions_status(trx, fine_per_day, ref_date=None):
+    """Hitung kolom hari_terlambat dan estimasi_denda untuk tiap transaksi."""
     df = trx.copy()
     if df.empty:
         df["hari_terlambat"] = pd.Series(dtype="int")
@@ -809,7 +759,8 @@ def enrich_transactions_status(trx: pd.DataFrame, fine_per_day: int, ref_date: d
         return df
 
     today = ref_date or date.today()
-    late_days, est_fines = [], []
+    late_days = []
+    est_fines = []
     for _, row in df.iterrows():
         due = _safe_date(row["jatuh_tempo"])
         if row["status"] == "Dipinjam":
@@ -827,15 +778,8 @@ def enrich_transactions_status(trx: pd.DataFrame, fine_per_day: int, ref_date: d
     return df
 
 
-def filter_transactions(
-    df: pd.DataFrame,
-    *,
-    status: str = "Semua",
-    query: str = "",
-    category: str = "Semua",
-    date_range: tuple[date, date] | None = None,
-) -> pd.DataFrame:
-    """Filter data transaksi berdasarkan rentang tanggal, kategori, status, dan kata kunci."""
+def filter_transactions(df, status="Semua", query="", category="Semua", date_range=None):
+    """Saring tabel transaksi berdasarkan tanggal, kategori, status, dan kata kunci."""
     out = df.copy()
     if date_range and len(date_range) == 2:
         parsed = pd.to_datetime(out["tanggal_pinjam"], errors="coerce").dt.date
@@ -846,11 +790,16 @@ def filter_transactions(
         out = out[(out["status"] == "Dipinjam") & (out["hari_terlambat"] > 0)]
     elif status != "Semua":
         out = out[out["status"] == status]
-    if query.strip():
-        q = query.strip().lower()
-        out = out[out.astype(str).apply(lambda col: col.str.lower().str.contains(q, na=False)).any(axis=1)]
+
+    q = query.strip().lower()
+    if q and len(out):
+        cocok = []
+        for _, row in out.iterrows():
+            teks_baris = " ".join(str(val).lower() for val in row.values)
+            cocok.append(q in teks_baris)
+        out = out[cocok]
     return out
 
 
-def money(value: int | float) -> str:
+def money(value):
     return "Rp" + f"{int(value):,}".replace(",", ".")

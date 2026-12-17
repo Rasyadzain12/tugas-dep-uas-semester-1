@@ -1,12 +1,40 @@
-from __future__ import annotations
-
-import html
+import sys
 from datetime import date, timedelta
+from pathlib import Path
 import streamlit as st
 
-from logic import get_categories, load_inventory, load_settings, load_transactions, seed_data, update_auth_session_state
-from ui import DATA, get_accessible_pages, go_to, load_styles, logout_session, restore_session_from_url, sync_auth_cookie
-from views import render_admin, render_auth_portal, render_beranda, render_katalog, render_pengembalian, render_pinjam
+ROOT_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from modul import (
+    render_admin,
+    render_auth_portal,
+    render_beranda,
+    render_katalog,
+    render_pengembalian,
+    render_pinjam,
+)
+from modul.helpers import (
+    DATA,
+    get_accessible_pages,
+    go_to,
+    load_styles,
+    logout_session,
+    render_brand_logo,
+    render_footer,
+    render_user_chip,
+    restore_session_from_url,
+    sync_auth_cookie,
+)
+from modul.logic import (
+    get_categories,
+    load_inventory,
+    load_settings,
+    load_transactions,
+    seed_data,
+    update_auth_session_state,
+)
 
 st.set_page_config(
     page_title="RuangKampus — Sistem Peminjaman & Fasilitas Kampus",
@@ -16,7 +44,8 @@ st.set_page_config(
 )
 
 
-def init_state() -> None:
+def init_state():
+    """Siapkan nilai awal session_state dan pulihkan sesi login bila ada."""
     today = date.today()
     defaults = {
         "auth_role": None,
@@ -35,10 +64,11 @@ def init_state() -> None:
         "confirm_delete_kode": None,
         "confirm_cancel_tid": None,
         "admin_feedback": None,
+        "last_stage_seq": 0,
     }
-    for k, v in defaults.items():
-        if k not in st.session_state:
-            st.session_state[k] = v
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
 
     if st.session_state.admin_ok and st.session_state.auth_role is None:
         st.session_state.auth_role = "admin"
@@ -46,49 +76,35 @@ def init_state() -> None:
     restore_session_from_url()
 
 
-def render_topbar(pages: list[str]) -> None:
+def render_topbar(pages):
+    """Tampilkan logo, menu navigasi atas, profil aktif, dan tombol keluar."""
     role = st.session_state.get("auth_role")
     user = st.session_state.get("auth_user") or {}
-    is_admin = role == "admin"
+    is_admin = (role == "admin")
     display_name = "Administrator" if is_admin else user.get("nama", "User")
-    initials = "AD" if is_admin else "".join(part[0].upper() for part in display_name.split()[:2]) or "US"
     role_tag = "Admin" if is_admin else user.get("nim", "User")
 
     nav_left, nav_center, nav_right = st.columns([2.0, 4.8, 2.9], vertical_alignment="center")
     with nav_left:
-        st.html(
-            """
-            <div style="display:flex;align-items:center;gap:10px;padding:4px 0;">
-                <div style="width:34px;height:34px;border-radius:10px;background:#161B1E;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;letter-spacing:-0.8px;">RK</div>
-                <div style="font-size:12px;font-weight:700;letter-spacing:2.4px;color:#171C20;text-transform:uppercase;">RUANG KAMPUS</div>
-            </div>
-            """
-        )
+        render_brand_logo()
+
     with nav_center:
         with st.container(key="nav_pill_group", horizontal=True, horizontal_alignment="center"):
             for p in pages:
-                if st.button(p, key=f"topnav_{p}", type="primary" if st.session_state.page == p else "tertiary"):
+                btn_type = "primary" if st.session_state.page == p else "tertiary"
+                if st.button(p, key=f"topnav_{p}", type=btn_type):
                     go_to(p)
                     st.rerun()
+
     with nav_right:
         with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
-            st.html(
-                f"""
-                <div class="rk-user-chip">
-                    <span class="rk-user-avatar {'is-admin' if is_admin else ''}">{html.escape(initials)}</span>
-                    <div style="line-height:1.15;padding-right:2px;">
-                        <div style="font-size:11.5px;font-weight:700;color:#171C20;">{html.escape(display_name.split()[0])}</div>
-                        <div style="font-size:9.5px;color:#6B7379;">{html.escape(role_tag)}</div>
-                    </div>
-                </div>
-                """
-            )
+            render_user_chip(display_name, role_tag, is_admin)
             if st.button("Keluar", key="top_logout_btn", icon=":material/logout:", type="secondary", help="Keluar dari akun"):
                 logout_session()
                 st.rerun()
 
 
-def main() -> None:
+def main():
     seed_data(DATA)
     init_state()
     load_styles()
@@ -114,34 +130,25 @@ def main() -> None:
         cookie_sid = sid or ""
 
         update_auth_session_state(
-            DATA,
-            sid,
-            page=st.session_state.page,
-            selected_kode=st.session_state.selected_kode,
+            DATA, sid, page=st.session_state.page, selected_kode=st.session_state.selected_kode
         )
 
-        render_topbar(pages)
+        halaman = st.session_state.page
+        if halaman != "Beranda":
+            render_topbar(pages)
 
-        page = st.session_state.page
-        if page == "Beranda":
+        if halaman == "Beranda":
             render_beranda(inventory, transactions, categories, settings)
-        elif page == "Katalog":
+        elif halaman == "Katalog":
             render_katalog(inventory, categories, settings)
-        elif page == "Ajukan Pinjam":
+        elif halaman == "Ajukan Pinjam":
             render_pinjam(inventory, settings)
-        elif page == "Pengembalian":
+        elif halaman == "Pengembalian":
             render_pengembalian(transactions, settings)
-        elif page == "Admin" and st.session_state.auth_role == "admin":
+        elif halaman == "Admin" and st.session_state.auth_role == "admin":
             render_admin(inventory, transactions, categories, settings)
 
-    st.html(
-        f"""
-        <div style="border-top:1px solid #E2DDD2;margin-top:38px;padding-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#6B7379;font-size:11.5px;">
-            <span>RUANGKAMPUS · {html.escape(settings['campus_name'])}</span>
-            <span>{html.escape(settings['unit_name'])} · Sistem Layanan & Peminjaman Kampus</span>
-        </div>
-        """
-    )
+    render_footer(settings)
     sync_auth_cookie(cookie_sid)
 
 

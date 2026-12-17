@@ -8,20 +8,16 @@
   }
 
   function applyCookie(sid) {
+    const isHttps = window.location.protocol === "https:";
+    const attrs = "; path=/; SameSite=Lax" + (isHttps ? "; Secure" : "");
+    const cookieStr = sid
+      ? "rk_sid=" + encodeURIComponent(sid) + "; max-age=604800" + attrs
+      : "rk_sid=; max-age=0" + attrs;
     try {
       const targetDoc = window.parent && window.parent.document ? window.parent.document : document;
-      if (sid) {
-        targetDoc.cookie = "rk_sid=" + encodeURIComponent(sid) + "; path=/; max-age=604800; SameSite=Lax";
-      } else {
-        targetDoc.cookie = "rk_sid=; path=/; max-age=0; SameSite=Lax";
-      }
+      targetDoc.cookie = cookieStr;
     } catch (_e) {
-      // Fallback if parent document is restricted
-      if (sid) {
-        document.cookie = "rk_sid=" + encodeURIComponent(sid) + "; path=/; max-age=604800; SameSite=Lax";
-      } else {
-        document.cookie = "rk_sid=; path=/; max-age=0; SameSite=Lax";
-      }
+      document.cookie = cookieStr;
     }
   }
 
